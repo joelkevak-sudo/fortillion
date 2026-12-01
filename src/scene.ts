@@ -1,62 +1,147 @@
-// Pixel-art backdrop: a storm-purple lakeside in the style of an early-era
-// battle royale island. Everything is drawn procedurally at a low internal
-// resolution and scaled up with nearest-neighbour, so every pixel stays crisp.
-// Original art: no shapes are traced from any game.
+// Pixel-art backdrop in an early battle-royale cartoon style: bold dark
+// outlines, flat two- and three-tone shading, crooked wooden buildings,
+// player-built ramps, a balloon bus in a bright sky and the purple storm
+// closing in. Drawn procedurally at 320x180 and scaled up with
+// nearest-neighbour. Original art: nothing is traced from any game.
 
 const W = 320;
 const H = 180;
-const HORIZON = 112; // where the far shore meets the sky
-const WATER_TOP = 128; // top edge of the lake
+const HORIZON = 118;
 
 type RGB = [number, number, number];
 
-const P = {
-  sky0: hex("#1d0b45"),
-  sky1: hex("#2e1066"),
-  sky2: hex("#45188a"),
-  sky3: hex("#5e25a8"),
-  sky4: hex("#7a3cc4"),
-  sky5: hex("#9658d6"),
-  swirl0: hex("#8f63e0"),
-  swirl1: hex("#b393f0"),
-  swirl2: hex("#e2d4ff"),
-  core: hex("#ffd6f4"),
-  coreGlow: hex("#f08ad8"),
-  farHill: hex("#5b3f8e"),
-  farHillLight: hex("#6c4fa0"),
-  ruin: hex("#a79fb8"),
-  ruinDark: hex("#7d7592"),
-  ruinLight: hex("#c9c2d8"),
-  grass0: hex("#2f6a2a"),
-  grass1: hex("#3f8a34"),
-  grass2: hex("#58a83f"),
-  grass3: hex("#7cc24e"),
-  leaf0: hex("#2c5e26"),
-  leaf1: hex("#3f7f33"),
-  leaf2: hex("#5c9f3f"),
-  leaf3: hex("#86bf55"),
-  leaf4: hex("#b0d873"),
-  pine0: hex("#1f4a2c"),
-  pine1: hex("#2d6a3c"),
-  pine2: hex("#448a4c"),
-  bark0: hex("#5a3a1e"),
-  bark1: hex("#80552b"),
-  bark2: hex("#a87538"),
-  cliff0: hex("#4d2f1f"),
-  cliff1: hex("#6e4329"),
-  cliff2: hex("#8f5a35"),
-  cliff3: hex("#b07a4c"),
-  rock0: hex("#6d6a7c"),
-  rock1: hex("#8f8ca0"),
-  rock2: hex("#b4b1c4"),
-  dirt: hex("#7a5a3a"),
-  water0: hex("#2a1658"),
-  shine: hex("#c7a6ff"),
-};
-
-function hex(h: string): RGB {
+const hex = (h: string): RGB => {
   const n = parseInt(h.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const P = {
+  ink: hex("#1b1530"),
+  sky0: hex("#3f8ff0"),
+  sky1: hex("#5aa6f7"),
+  sky2: hex("#7dbcfb"),
+  sky3: hex("#a6d4fd"),
+  cloud: hex("#ffffff"),
+  cloudShade: hex("#cfe3f7"),
+  storm0: hex("#3c1a7a"),
+  storm1: hex("#5a2aa6"),
+  storm2: hex("#7c45d1"),
+  storm3: hex("#b48af0"),
+  farHill: hex("#6aa8a0"),
+  farHillDark: hex("#548f8a"),
+  town0: hex("#7f8fb3"),
+  town1: hex("#97a6c6"),
+  townWin: hex("#5b6a8f"),
+  grass0: hex("#3e9a3a"),
+  grass1: hex("#57b846"),
+  grass2: hex("#7fd259"),
+  grass3: hex("#a8e46c"),
+  leaf0: hex("#2f8a3a"),
+  leaf1: hex("#47aa45"),
+  leaf2: hex("#73cc55"),
+  bark0: hex("#6b4223"),
+  bark1: hex("#93602f"),
+  wood0: hex("#a8642e"),
+  wood1: hex("#c98443"),
+  wood2: hex("#e6a95e"),
+  roof0: hex("#b8423a"),
+  roof1: hex("#de5a4a"),
+  wallBlue0: hex("#4f86b8"),
+  wallBlue1: hex("#6aa3d3"),
+  window: hex("#ffe28a"),
+  windowDark: hex("#3a3156"),
+  busYellow0: hex("#e0a21c"),
+  busYellow1: hex("#ffc93b"),
+  busBlue0: hex("#2c6fd1"),
+  busBlue1: hex("#4f95f2"),
+  balloon0: hex("#2b63c4"),
+  balloon1: hex("#3f86ee"),
+  balloon2: hex("#8cc2ff"),
+  tire: hex("#2a2638"),
+  rock0: hex("#8d8aa3"),
+  rock1: hex("#b6b3c9"),
+  chest0: hex("#8a5426"),
+  chest1: hex("#b5753a"),
+  gold0: hex("#e3a51a"),
+  gold1: hex("#ffd447"),
+  gold2: hex("#fff2a8"),
+  dirt: hex("#a87a4a"),
+};
+
+/** A drawing surface with alpha, so each object can get its own outline. */
+class Layer {
+  readonly px: (RGB | null)[];
+  constructor() {
+    this.px = new Array(W * H).fill(null);
+  }
+  set(x: number, y: number, c: RGB): void {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    this.px[y * W + x] = c;
+  }
+  has(x: number, y: number): boolean {
+    return x >= 0 && y >= 0 && x < W && y < H && this.px[y * W + x] !== null;
+  }
+  rect(x: number, y: number, w: number, h: number, c: RGB): void {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c);
+  }
+  /** Filled polygon (even-odd scanline). `shade` can vary colour per pixel. */
+  poly(pts: [number, number][], shade: RGB | ((x: number, y: number) => RGB)): void {
+    const ys = pts.map((p) => p[1]);
+    const y0 = Math.floor(Math.min(...ys));
+    const y1 = Math.ceil(Math.max(...ys));
+    for (let y = y0; y <= y1; y++) {
+      const cy = y + 0.5;
+      const xs: number[] = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, ay] = pts[i];
+        const [bx, by] = pts[(i + 1) % pts.length];
+        if ((ay <= cy && by > cy) || (by <= cy && ay > cy)) xs.push(ax + ((cy - ay) / (by - ay)) * (bx - ax));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        for (let x = Math.round(xs[k]); x < Math.round(xs[k + 1]); x++) {
+          this.set(x, y, typeof shade === "function" ? shade(x, y) : shade);
+        }
+      }
+    }
+  }
+  ellipse(cx: number, cy: number, rx: number, ry: number, shade: RGB | ((nx: number, ny: number) => RGB)): void {
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const nx = (x + 0.5 - cx) / rx;
+        const ny = (y + 0.5 - cy) / ry;
+        if (nx * nx + ny * ny <= 1) this.set(x, y, typeof shade === "function" ? shade(nx, ny) : shade);
+      }
+    }
+  }
+  line(x0: number, y0: number, x1: number, y1: number, c: RGB): void {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i++) this.set(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, c);
+  }
+}
+
+/** Composite a layer onto the base, adding a 1px comic outline around it. */
+function stamp(base: Layer, layer: Layer, outline: RGB | null = P.ink): void {
+  if (outline) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (layer.has(x, y)) continue;
+        if (layer.has(x - 1, y) || layer.has(x + 1, y) || layer.has(x, y - 1) || layer.has(x, y + 1)) base.set(x, y, outline);
+      }
+    }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const c = layer.px[i];
+    if (c) base.px[i] = c;
+  }
+}
+
+function draw(base: Layer, fn: (l: Layer) => void, outline: RGB | null = P.ink): void {
+  const l = new Layer();
+  fn(l);
+  stamp(base, l, outline);
 }
 
 function rng(seed: number) {
@@ -67,266 +152,337 @@ function rng(seed: number) {
   };
 }
 
-// Ordered 4x4 Bayer matrix for pixel-art dithering between two colours.
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-const bayer = (x: number, y: number) => BAYER[(y & 3) * 4 + (x & 3)];
+// ---------------------------------------------------------------- scenery
 
-class Pixels {
-  readonly data: Uint8ClampedArray;
-  constructor(readonly img: ImageData) {
-    this.data = img.data;
-  }
-  set(x: number, y: number, c: RGB): void {
-    x = Math.round(x);
-    y = Math.round(y);
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = (y * W + x) * 4;
-    this.data[i] = c[0];
-    this.data[i + 1] = c[1];
-    this.data[i + 2] = c[2];
-    this.data[i + 3] = 255;
-  }
-  get(x: number, y: number): RGB {
-    const i = (Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4;
-    return [this.data[i], this.data[i + 1], this.data[i + 2]];
-  }
-  rect(x: number, y: number, w: number, h: number, c: RGB): void {
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c);
-  }
-  /** Filled ellipse; `shade(dx, dy)` picks the colour per pixel (normalised -1..1). */
-  blob(cx: number, cy: number, rx: number, ry: number, shade: (nx: number, ny: number, x: number, y: number) => RGB | null): void {
-    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
-      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
-        const nx = (x - cx) / rx;
-        const ny = (y - cy) / ry;
-        if (nx * nx + ny * ny <= 1) {
-          const c = shade(nx, ny, x, y);
-          if (c) this.set(x, y, c);
-        }
-      }
-    }
-  }
-}
-
-/** Pick between a ramp of colours with ordered dithering at the boundaries. */
-function ramp(colors: RGB[], t: number, x: number, y: number): RGB {
-  const f = Math.min(0.9999, Math.max(0, t)) * (colors.length - 1);
-  const i = Math.floor(f);
-  return f - i > bayer(x, y) ? colors[Math.min(colors.length - 1, i + 1)] : colors[i];
-}
-
-function sky(px: Pixels): void {
-  const bands = [P.sky0, P.sky1, P.sky2, P.sky3, P.sky4, P.sky5];
+function sky(b: Layer): void {
+  const bands = [P.sky0, P.sky1, P.sky2, P.sky3];
   for (let y = 0; y < HORIZON; y++) {
-    for (let x = 0; x < W; x++) {
-      const t = y / HORIZON + 0.05 * Math.sin(x / 23 + y / 11);
-      px.set(x, y, ramp(bands, t, x, y));
-    }
+    const c = bands[Math.min(bands.length - 1, Math.floor((y / HORIZON) * bands.length * 1.1))];
+    for (let x = 0; x < W; x++) b.set(x, y, c);
   }
+}
 
-  // The storm vortex: broad, soft spiral bands of cloud around a bright rift.
-  const cx = 212;
-  const cy = 46;
-  for (let y = 0; y < HORIZON - 4; y++) {
-    for (let x = 0; x < W; x++) {
-      const dx = (x - cx) / 1.45;
-      const dy = (y - cy) / 0.62;
-      const r = Math.hypot(dx, dy);
-      if (r < 6 || r > 150) continue;
-      const a = Math.atan2(dy, dx);
-      // Spiral coordinate: constant along each arm.
-      const arm = Math.sin(a * 3 - Math.log(r) * 4.2);
-      const fade = Math.max(0, 1 - r / 150) * (0.55 + 0.45 * Math.sin(r / 9));
-      const v = (arm * 0.5 + 0.5) * fade * 1.25;
-      if (v < 0.22) continue;
-      const c = v > 0.72 ? P.swirl2 : v > 0.48 ? P.swirl1 : P.swirl0;
-      // Dither the outer edge of each band so it reads as soft cloud.
-      if (v < 0.3 && bayer(x, y) > 0.5) continue;
-      px.set(x, y, c);
+function cloud(b: Layer, x: number, y: number, s: number): void {
+  draw(b, (l) => {
+    const puffs: [number, number, number][] = [
+      [0, 0, 1],
+      [-0.9, 0.3, 0.7],
+      [0.95, 0.25, 0.75],
+      [0.35, -0.45, 0.7],
+      [-0.4, -0.3, 0.6],
+    ];
+    for (const [dx, dy, r] of puffs) {
+      l.ellipse(x + dx * s, y + dy * s, r * s * 1.2, r * s * 0.8, (_nx, ny) => (ny > 0.35 ? P.cloudShade : P.cloud));
     }
-  }
-  const rand = rng(7);
-  // Wispy streaks across the sky.
-  for (let k = 0; k < 14; k++) {
-    const sx = rand() * W;
-    const sy = 6 + rand() * 70;
-    const len = 18 + rand() * 40;
-    for (let i = 0; i < len; i++) {
-      const x = sx + i;
-      const y = sy + Math.sin(i / 7 + k) * 2;
-      if (bayer(Math.round(x), Math.round(y)) < 0.55) px.set(x, y, i % 9 < 6 ? P.swirl0 : P.sky5);
-    }
-  }
-  // Rift glow.
-  px.blob(cx, cy, 13, 6, (nx, ny, x, y) => {
-    const d = nx * nx + ny * ny;
-    if (d < 0.18) return P.core;
-    if (d < 0.5) return bayer(x, y) < 0.7 ? P.coreGlow : P.core;
-    return bayer(x, y) < 0.35 ? P.coreGlow : null;
+    l.rect(x - s * 1.6, y + s * 0.2, s * 3.3, s * 0.55, P.cloudShade);
   });
 }
 
-function farLand(px: Pixels): void {
-  // Distant rolling hills.
+function storm(b: Layer): void {
+  // The storm wall sweeping in from the right: a translucent purple curtain
+  // with vertical swirling streaks and a bright leading edge, drawn over
+  // whatever is behind it.
+  const edge = (y: number) => 264 + Math.round(5 * Math.sin(y / 13) + 2 * Math.sin(y / 4));
+  const mix = (a: RGB, c: RGB, t: number): RGB => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
+  for (let y = 0; y < H; y++) {
+    const e = edge(y);
+    for (let x = e; x < W; x++) {
+      const d = x - e;
+      const under = b.px[y * W + x] ?? P.sky0;
+      const streak = Math.sin(x / 3.2 + Math.sin(y / 17) * 3) + 0.6 * Math.sin(x / 9 - y / 23);
+      const tone = streak > 0.9 ? P.storm2 : streak < -0.7 ? P.storm0 : P.storm1;
+      let c = mix(under, tone, d < 10 ? 0.55 + d * 0.025 : 0.8);
+      if (d < 2) c = P.storm3;
+      else if (d < 4) c = mix(P.storm3, tone, 0.5);
+      b.set(x, y, [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])]);
+    }
+  }
+}
+
+function farTown(b: Layer): void {
+  // Rolling hills.
   for (let x = 0; x < W; x++) {
-    const h = 8 + Math.round(4 * Math.sin(x / 31) + 3 * Math.sin(x / 13 + 1) + 2 * Math.sin(x / 5));
-    for (let y = HORIZON - h; y < HORIZON + 2; y++) {
-      px.set(x, y, y === HORIZON - h || (y < HORIZON - h + 3 && bayer(x, y) < 0.5) ? P.farHillLight : P.farHill);
-    }
+    const h = 14 + Math.round(5 * Math.sin(x / 27) + 3 * Math.sin(x / 11 + 2));
+    for (let y = HORIZON - h; y < HORIZON + 4; y++) b.set(x, y, y < HORIZON - h + 2 ? P.farHill : P.farHillDark);
   }
-  // Ruined stone walls and a mesa on the far shore.
-  const wall = (x0: number, y0: number, w: number, h: number) => {
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const brick = (y % 4 === 3) || ((x + (Math.floor(y / 4) % 2) * 3) % 6 === 0);
-        let c = brick ? P.ruinDark : P.ruin;
-        if (y === 0) c = P.ruinLight;
-        px.set(x0 + x, y0 + y, c);
-      }
-    }
-  };
-  wall(70, HORIZON - 14, 26, 14);
-  wall(78, HORIZON - 20, 10, 6);
-  wall(150, HORIZON - 9, 34, 9);
-  wall(196, HORIZON - 7, 18, 7);
-  // Ground line of the far shore.
+  // A crooked skyline of leaning towers in the distance.
+  const towers: [number, number, number, number][] = [
+    // x, width, height, lean (pixels the top shifts)
+    [118, 9, 30, -2],
+    [129, 7, 22, 2],
+    [138, 11, 38, 3],
+    [151, 8, 26, -3],
+    [161, 10, 33, 1],
+    [173, 7, 20, -2],
+  ];
+  for (const [x, w, h, lean] of towers) {
+    draw(
+      b,
+      (l) => {
+        const base = HORIZON - 6;
+        l.poly(
+          [
+            [x, base],
+            [x + w, base],
+            [x + w + lean, base - h + (lean > 0 ? 2 : 0)],
+            [x + lean, base - h + (lean < 0 ? 2 : 0)],
+          ],
+          (px) => (px < x + lean / 2 + w / 3 ? P.town1 : P.town0),
+        );
+        for (let wy = base - h + 5; wy < base - 3; wy += 5) {
+          const off = Math.round((lean * (base - wy)) / h);
+          for (let wx = x + 2; wx < x + w - 1; wx += 3) l.set(wx + off, wy, P.townWin);
+        }
+      },
+      P.farHillDark,
+    );
+  }
+}
+
+function ground(b: Layer): void {
   for (let x = 0; x < W; x++) {
-    for (let y = HORIZON; y < WATER_TOP + 2; y++) {
-      const t = (y - HORIZON) / (WATER_TOP - HORIZON);
-      px.set(x, y, ramp([P.grass0, P.grass1, P.grass2], t, x, y));
-    }
-  }
-}
-
-function roundTree(px: Pixels, x: number, ground: number, size: number, seed: number): void {
-  const rand = rng(seed);
-  const trunkH = Math.round(size * 1.7);
-  // Twisting trunk.
-  for (let y = 0; y < trunkH; y++) {
-    const sway = Math.round(Math.sin(y / (size * 0.35)) * size * 0.12);
-    const w = Math.max(2, Math.round(size * 0.22 * (1 - y / trunkH) + 2));
-    for (let i = 0; i < w; i++) {
-      const c = i === 0 ? P.bark2 : i === w - 1 ? P.bark0 : P.bark1;
-      px.set(x + sway - Math.floor(w / 2) + i, ground - y, c);
-    }
-  }
-  // Canopy: overlapping puffs, lit from the upper left.
-  const top = ground - trunkH;
-  const puffs: [number, number, number][] = [[0, -size * 0.5, size * 1.0], [-size * 0.2, -size * 1.1, size * 0.6]];
-  for (let k = 0; k < 6; k++) {
-    const a = rand() * Math.PI * 2;
-    puffs.push([Math.cos(a) * size * 0.7, -size * 0.55 + Math.sin(a) * size * 0.5, size * (0.45 + rand() * 0.25)]);
-  }
-  puffs.sort((p, q) => p[1] - q[1]);
-  for (const [dx, dy, r] of puffs) {
-    px.blob(x + dx, top + dy, r, r * 0.8, (nx, ny, gx, gy) => {
-      const light = -nx * 0.55 - ny * 0.8; // -1..1
-      const edge = nx * nx + ny * ny > 0.82;
-      if (edge) return ny > 0 ? P.leaf0 : P.leaf1;
-      return ramp([P.leaf0, P.leaf1, P.leaf2, P.leaf3, P.leaf4], 0.5 + light * 0.5, gx, gy);
-    });
-  }
-}
-
-function pine(px: Pixels, x: number, ground: number, h: number): void {
-  for (let y = 0; y < 3; y++) px.set(x, ground - y, P.bark1);
-  for (let y = 0; y < h; y++) {
-    const t = y / h;
-    const half = Math.round((1 - t) * h * 0.32 + (y % 4 === 0 ? 1 : 0));
-    for (let i = -half; i <= half; i++) {
-      const c = i < -half / 3 ? P.pine2 : i > half / 2 ? P.pine0 : P.pine1;
-      px.set(x + i, ground - 3 - y, c);
-    }
-  }
-}
-
-function rock(px: Pixels, x: number, y: number, r: number): void {
-  px.blob(x, y, r, r * 0.65, (nx, ny, gx, gy) => {
-    if (ny > 0.55) return null;
-    const light = -nx * 0.6 - ny * 0.8;
-    return ramp([P.rock0, P.rock1, P.rock2], 0.45 + light * 0.5, gx, gy);
-  });
-}
-
-function cliff(px: Pixels): void {
-  // A rocky plateau rising out of the lake on the right.
-  const x0 = 228;
-  const x1 = 306;
-  const topY = 82;
-  for (let x = x0; x < x1; x++) {
-    const t = (x - x0) / (x1 - x0);
-    const slope = t < 0.2 ? (0.2 - t) * 150 : t > 0.82 ? (t - 0.82) * 170 : 0;
-    const top = topY + Math.round(3 * Math.sin(t * 11) + 2 * Math.sin(t * 29) + slope);
-    for (let y = top; y < WATER_TOP + 6; y++) {
-      const strata = Math.floor((y + Math.sin(x / 6) * 2) / 5) % 3;
-      const shade = t < 0.2 ? 3 - (strata === 2 ? 1 : 0) : t > 0.82 ? 0 : 1 + (strata === 1 ? 1 : 0);
-      let c = [P.cliff0, P.cliff1, P.cliff2, P.cliff3][shade];
-      if (y - top < 3) c = y - top === 0 ? P.grass3 : P.grass2;
-      else if ((x * 7 + y * 3) % 23 === 0) c = P.cliff0;
-      px.set(x, y, c);
-    }
-  }
-  pine(px, 244, topY - 2, 22);
-  pine(px, 296, topY + 2, 16);
-  roundTree(px, 262, topY + 1, 9, 31);
-  roundTree(px, 285, topY + 1, 8, 41);
-}
-
-function lake(px: Pixels): void {
-  // Reflection: mirror the scene above the waterline, darkened and rippled.
-  for (let y = WATER_TOP; y < H; y++) {
-    const depth = (y - WATER_TOP) / (H - WATER_TOP);
-    const srcY = WATER_TOP - (y - WATER_TOP) * 1.6 - 1;
-    const ripple = Math.round(Math.sin(y * 1.3) * (1 + depth * 2));
-    for (let x = 0; x < W; x++) {
-      const src = px.get(x + ripple, Math.round(srcY));
-      const k = 0.58 - depth * 0.18;
-      const c: RGB = [
-        src[0] * k + P.water0[0] * (1 - k),
-        src[1] * k + P.water0[1] * (1 - k),
-        src[2] * k + P.water0[2] * (1 - k) + 10,
-      ];
-      px.set(x, y, c);
-    }
-  }
-  // Highlights on the water.
-  const rand = rng(99);
-  for (let i = 0; i < 70; i++) {
-    const x = Math.floor(rand() * W);
-    const y = WATER_TOP + 3 + Math.floor(rand() * (H - WATER_TOP - 4));
-    const len = 2 + Math.floor(rand() * 5);
-    for (let k = 0; k < len; k++) px.set(x + k, y, P.shine);
-  }
-  // Shoreline lip.
-  for (let x = 0; x < W; x++) px.set(x, WATER_TOP, P.grass0);
-}
-
-function foreground(px: Pixels): void {
-  // Grassy bank sweeping in from the bottom left.
-  for (let x = 0; x < 190; x++) {
-    const t = x / 190;
-    const top = Math.round(WATER_TOP - 6 + t * t * 58 + 2 * Math.sin(x / 9));
+    const top = HORIZON + Math.round(3 * Math.sin(x / 19) + 2 * Math.sin(x / 7));
     for (let y = top; y < H; y++) {
-      const d = (y - top) / 20;
-      let c = ramp([P.grass3, P.grass2, P.grass1, P.grass0], d, x, y);
-      if (y === top) c = P.grass3;
-      px.set(x, y, c);
+      const d = y - top;
+      const c = d < 2 ? P.grass3 : d < 18 ? P.grass2 : d < 40 ? P.grass1 : P.grass0;
+      b.set(x, y, c);
     }
-    // Earth edge where the bank meets the water.
-    const edge = top + 1;
-    if (t > 0.55) for (let k = 0; k < 3; k++) px.set(x, edge + k, P.dirt);
+    b.set(x, top - 1, P.ink);
+  }
+  // A dirt path winding forward.
+  for (let y = HORIZON + 6; y < H; y++) {
+    const t = (y - HORIZON) / (H - HORIZON);
+    const cx = 186 - t * 40 + Math.sin(t * 5) * 8;
+    const half = 2 + t * 12;
+    for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) {
+      const edge = x === Math.round(cx - half) || x === Math.round(cx + half);
+      b.set(x, y, edge ? P.bark1 : P.dirt);
+    }
   }
   // Grass tufts.
   const rand = rng(5);
-  for (let i = 0; i < 90; i++) {
-    const x = Math.floor(rand() * 170);
-    const t = x / 190;
-    const top = Math.round(WATER_TOP - 6 + t * t * 58 + 2 * Math.sin(x / 9));
-    const y = top + 2 + Math.floor(rand() * Math.max(1, H - top - 2));
-    px.set(x, y, P.grass3);
-    px.set(x + 1, y - 1, P.grass3);
-    px.set(x - 1, y - 1, P.grass2);
+  for (let i = 0; i < 70; i++) {
+    const x = Math.floor(rand() * W);
+    const y = HORIZON + 8 + Math.floor(rand() * (H - HORIZON - 8));
+    b.set(x, y, P.grass3);
+    b.set(x - 1, y - 1, P.grass3);
+    b.set(x + 1, y - 1, P.grass3);
   }
+}
+
+function tree(b: Layer, x: number, gy: number, s: number): void {
+  draw(b, (l) => {
+    l.poly(
+      [
+        [x - s * 0.18, gy],
+        [x + s * 0.18, gy],
+        [x + s * 0.1, gy - s * 1.2],
+        [x - s * 0.1, gy - s * 1.2],
+      ],
+      (px) => (px < x ? P.bark1 : P.bark0),
+    );
+    const cy = gy - s * 1.55;
+    l.ellipse(x, cy, s * 0.95, s * 0.78, (nx, ny) => (nx + ny > 0.55 ? P.leaf0 : nx + ny < -0.6 ? P.leaf2 : P.leaf1));
+    l.ellipse(x - s * 0.55, cy + s * 0.3, s * 0.55, s * 0.45, (nx, ny) => (nx + ny > 0.4 ? P.leaf0 : P.leaf1));
+    l.ellipse(x + s * 0.6, cy + s * 0.25, s * 0.5, s * 0.42, (nx, ny) => (nx + ny > 0.2 ? P.leaf0 : P.leaf1));
+  });
+}
+
+function crookedHouse(b: Layer, x: number, gy: number): void {
+  // Two wonky storeys, each leaning a different way, under a lopsided roof.
+  draw(b, (l) => {
+    // Ground floor: planks.
+    l.poly(
+      [
+        [x, gy],
+        [x + 34, gy],
+        [x + 35, gy - 18],
+        [x + 1, gy - 19],
+      ],
+      (px, py) => ((py - gy) % 4 === 0 ? P.wood0 : px < x + 8 ? P.wood2 : P.wood1),
+    );
+    // Upper floor: blue siding, leaning right.
+    l.poly(
+      [
+        [x + 2, gy - 19],
+        [x + 34, gy - 18],
+        [x + 37, gy - 34],
+        [x + 5, gy - 36],
+      ],
+      (px, py) => ((py - gy) % 3 === 0 ? P.wallBlue0 : px < x + 10 ? P.wallBlue1 : P.wallBlue0),
+    );
+    // Lopsided roof with an overhang.
+    l.poly(
+      [
+        [x - 3, gy - 35],
+        [x + 41, gy - 33],
+        [x + 25, gy - 50],
+      ],
+      (px, py) => (px + py * 0.6 < x + 25 + (gy - 50) * 0.6 ? P.roof1 : P.roof0),
+    );
+    // Chimney, slightly bent.
+    l.poly(
+      [
+        [x + 30, gy - 42],
+        [x + 34, gy - 41],
+        [x + 35, gy - 49],
+        [x + 31, gy - 50],
+      ],
+      P.wood0,
+    );
+    // Door and windows, none quite square.
+    l.poly(
+      [
+        [x + 14, gy],
+        [x + 21, gy],
+        [x + 21, gy - 11],
+        [x + 14, gy - 12],
+      ],
+      P.windowDark,
+    );
+    l.poly(
+      [
+        [x + 4, gy - 8],
+        [x + 10, gy - 8],
+        [x + 10, gy - 14],
+        [x + 4, gy - 13],
+      ],
+      P.window,
+    );
+    l.poly(
+      [
+        [x + 25, gy - 7],
+        [x + 31, gy - 8],
+        [x + 31, gy - 14],
+        [x + 25, gy - 13],
+      ],
+      P.window,
+    );
+    l.poly(
+      [
+        [x + 10, gy - 23],
+        [x + 18, gy - 23],
+        [x + 19, gy - 31],
+        [x + 11, gy - 30],
+      ],
+      P.window,
+    );
+    l.poly(
+      [
+        [x + 24, gy - 22],
+        [x + 31, gy - 22],
+        [x + 32, gy - 29],
+        [x + 25, gy - 29],
+      ],
+      P.windowDark,
+    );
+  });
+}
+
+/** A player-built wooden structure: two ramps and a wall, plank-gridded. */
+function playerBuild(b: Layer, x: number, gy: number): void {
+  const tile = 14;
+  const plank = (l: Layer, pts: [number, number][]) =>
+    l.poly(pts, (px, py) => {
+      const gx = (((px - x) % 7) + 7) % 7;
+      const gyy = (((py - gy) % 5) + 5) % 5;
+      return gx === 0 || gyy === 0 ? P.wood0 : (px + py) % 9 === 0 ? P.wood2 : P.wood1;
+    });
+  draw(b, (l) => {
+    // Wall piece.
+    plank(l, [
+      [x + tile * 2, gy],
+      [x + tile * 3, gy],
+      [x + tile * 3, gy - tile],
+      [x + tile * 2, gy - tile],
+    ]);
+    // Lower ramp.
+    plank(l, [
+      [x, gy],
+      [x + tile * 2, gy],
+      [x + tile * 2, gy - tile],
+    ]);
+    // Upper ramp on top of the wall.
+    plank(l, [
+      [x + tile * 2, gy - tile],
+      [x + tile * 3, gy - tile],
+      [x + tile * 4, gy - tile * 2],
+      [x + tile * 3, gy - tile * 2],
+    ]);
+    // Frame posts.
+    l.line(x + tile * 2, gy, x + tile * 2, gy - tile, P.bark0);
+    l.line(x + tile * 3, gy, x + tile * 3, gy - tile, P.bark0);
+  });
+}
+
+function balloonBus(b: Layer, x: number, y: number): void {
+  draw(b, (l) => {
+    // Balloon.
+    l.ellipse(x + 14, y - 16, 13, 12, (nx, ny) => (nx < -0.35 && ny < 0.2 ? P.balloon2 : nx > 0.3 || ny > 0.55 ? P.balloon0 : P.balloon1));
+    // Ropes.
+    l.line(x + 4, y - 7, x + 3, y + 1, P.ink);
+    l.line(x + 24, y - 7, x + 25, y + 1, P.ink);
+    // Bus body.
+    l.poly(
+      [
+        [x, y + 1],
+        [x + 30, y + 1],
+        [x + 31, y + 12],
+        [x - 1, y + 12],
+      ],
+      (_px, py) => (py < y + 3 ? P.busBlue1 : py < y + 9 ? P.busBlue0 : P.busYellow0),
+    );
+    // Windows strip.
+    for (let wx = x + 3; wx < x + 27; wx += 5) l.rect(wx, y + 3, 3, 3, P.window);
+    // Yellow stripe and wheels.
+    l.rect(x, y + 8, 31, 2, P.busYellow1);
+    l.ellipse(x + 6, y + 13, 2.5, 2.5, P.tire);
+    l.ellipse(x + 24, y + 13, 2.5, 2.5, P.tire);
+  });
+}
+
+function chest(b: Layer, x: number, gy: number): void {
+  // Glow rays behind the chest.
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    for (let r = 9; r < 15; r++) {
+      if ((r + k) % 2 === 0) b.set(x + 7 + Math.cos(a) * r, gy - 5 + Math.sin(a) * r * 0.7, P.gold2);
+    }
+  }
+  draw(b, (l) => {
+    l.rect(x, gy - 8, 14, 8, P.chest0);
+    l.rect(x, gy - 8, 14, 3, P.chest1);
+    l.poly(
+      [
+        [x - 1, gy - 8],
+        [x + 15, gy - 8],
+        [x + 13, gy - 12],
+        [x + 1, gy - 12],
+      ],
+      P.chest1,
+    );
+    l.rect(x, gy - 9, 14, 1, P.gold0);
+    l.rect(x + 6, gy - 10, 2, 4, P.gold1);
+    l.rect(x, gy - 4, 1, 4, P.gold0);
+    l.rect(x + 13, gy - 4, 1, 4, P.gold0);
+  });
+  b.set(x + 3, gy - 14, P.gold2);
+  b.set(x + 12, gy - 15, P.gold2);
+}
+
+function rock(b: Layer, x: number, gy: number, s: number): void {
+  draw(b, (l) =>
+    l.poly(
+      [
+        [x - s, gy],
+        [x + s, gy],
+        [x + s * 0.7, gy - s * 0.7],
+        [x - s * 0.1, gy - s],
+        [x - s * 0.8, gy - s * 0.6],
+      ],
+      (px, py) => (px - x + (py - gy) < -s * 0.3 ? P.rock1 : P.rock0),
+    ),
+  );
 }
 
 export function drawScene(canvas: HTMLCanvasElement): void {
@@ -335,27 +491,33 @@ export function drawScene(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.imageSmoothingEnabled = false;
-  const px = new Pixels(ctx.createImageData(W, H));
 
-  sky(px);
-  farLand(px);
-  // Far-shore trees.
-  pine(px, 118, HORIZON + 3, 20);
-  pine(px, 132, HORIZON + 4, 14);
-  pine(px, 312, HORIZON + 2, 18);
-  roundTree(px, 102, HORIZON + 6, 7, 11);
-  roundTree(px, 175, HORIZON + 10, 9, 13);
-  roundTree(px, 204, HORIZON + 12, 8, 17);
-  cliff(px);
-  rock(px, 140, WATER_TOP - 2, 5);
-  rock(px, 224, WATER_TOP + 1, 4);
-  lake(px);
-  foreground(px);
-  // Hero tree on the near bank, plus a bush and rocks.
-  roundTree(px, 60, 162, 22, 3);
-  px.blob(30, 158, 13, 9, (nx, ny, gx, gy) => ramp([P.leaf0, P.leaf1, P.leaf2, P.leaf3], 0.5 - nx * 0.3 - ny * 0.45, gx, gy));
-  rock(px, 12, 150, 9);
-  rock(px, 112, 156, 6);
+  const b = new Layer();
+  sky(b);
+  cloud(b, 46, 26, 9);
+  cloud(b, 150, 16, 7);
+  cloud(b, 216, 40, 6);
+  farTown(b);
+  balloonBus(b, 186, 30);
+  ground(b);
+  tree(b, 16, HORIZON + 10, 12);
+  crookedHouse(b, 34, HORIZON + 12);
+  tree(b, 98, HORIZON + 8, 9);
+  playerBuild(b, 196, HORIZON + 22);
+  tree(b, 296, HORIZON + 14, 11);
+  rock(b, 120, HORIZON + 30, 6);
+  chest(b, 132, HORIZON + 44);
+  tree(b, 62, H + 2, 20);
+  rock(b, 254, H - 8, 9);
+  storm(b);
 
-  ctx.putImageData(px.img, 0, 0);
+  const img = ctx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const c = b.px[i] ?? P.sky0;
+    img.data[i * 4] = c[0];
+    img.data[i * 4 + 1] = c[1];
+    img.data[i * 4 + 2] = c[2];
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
 }
