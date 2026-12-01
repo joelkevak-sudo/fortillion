@@ -21,14 +21,10 @@ html, body {
   -webkit-font-smoothing: none;
 }
 
-#scene {
+#backdrop {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 64% 50%;
-  image-rendering: pixelated;
+  background: #3b1784 url("/backdrop.jpg") 55% 50% / cover no-repeat;
   z-index: 0;
 }
 
