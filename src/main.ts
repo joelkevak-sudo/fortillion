@@ -1,13 +1,10 @@
 import "./style.css";
+import "./backdrop";
 import { fetchToday, type Today } from "./api";
-import { drawScene } from "./scene";
 
-const canvas = document.getElementById("scene") as HTMLCanvasElement;
 const dayEl = document.getElementById("day") as HTMLParagraphElement;
 const metaEl = document.getElementById("meta") as HTMLParagraphElement;
 const startBtn = document.getElementById("start") as HTMLButtonElement;
-
-drawScene(canvas);
 
 function localResetTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
