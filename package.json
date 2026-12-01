@@ -1,0 +1,25 @@
+{
+  "name": "fortillion",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "scripts/migrate.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joelkevak-sudo/fortillion.git"
+  },
+  "bugs": {
+    "url": "https://github.com/joelkevak-sudo/fortillion/issues"
+  },
+  "homepage": "https://github.com/joelkevak-sudo/fortillion#readme",
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "private": true,
+  "type": "module"
+}
