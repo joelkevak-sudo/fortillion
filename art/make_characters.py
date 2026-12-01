@@ -10,7 +10,7 @@ import os
 BASE = {
  'k': "1a0f2e", 'w': "f4f0ff", 'y': "ffd84a", 'o': "ff9a3c", 'r': "e0434f", 'p': "ff7ae6",
  'v': "7b3fe0", 'c': "7ff0ff", 'b': "2a4f99", 'g': "4fbf5a", 'G': "2f7d3a", 'n': "8a5a34",
- 'm': "5a3a22", 's': "b9c2d4", 'S': "565e72", 'f': "f2c29a", 'd': "b8835a", 'u': "3a5fb0",
+ 'm': "5a3a22", 's': "b9c2d4", 'S': "565e72", 'f': "f2c29a", 'd': "b8835a", 'u': "3a5fb0", 'K': "2b1d1a",
 }
 
 BODY = [
@@ -27,42 +27,42 @@ BODY = [
 ]
 
 CHARS = {
- "Rivet": dict(head=[
+ "Dusty": dict(head=[
   "................",
   ".....kkkkkk.....",
-  "....kyyyyyyk....",
-  "...kyywyyyyyk...",
-  "..kkkkkkkkkkkk..",
-  "....kffffffk....",
+  "....knnnnnnk....",
+  "...knnnnnnnnk...",
+  "...knnnnnnnnk...",
+  "....kfnnffnk....",
   "....kfkffkfk....",
   "....kffffffk....",
   "....kfffrffk....",
   ".....kkkkkk.....",
- ], slots={'1':'o','2':'y','3':'u','4':'m','h':'f'}),
- "Nova": dict(head=[
+ ], slots={'1':'u','2':'n','3':'b','4':'m','h':'f'}),
+ "Rook": dict(head=[
+  "................",
+  "................",
+  ".....kkkkkk.....",
+  "....kKKKKKKk....",
+  "....krrrrrrk....",
+  "....kKffffKkKk..",
+  "....kfkffkfkKk..",
+  "....kffffffk.k..",
+  "....kfffrffk....",
+  ".....kkkkkk.....",
+ ], slots={'1':'G','2':'n','3':'S','4':'m','h':'d'}),
+ "Orbit": dict(head=[
   "....kkkkkkkk....",
   "...kwwwwwwwwk...",
   "..kwwkkkkkkwwk..",
-  "..kwkvvvvvvkwk..",
-  "..kwkvcvvvvkwk..",
-  "..kwkvvvvvvkwk..",
-  "..kwkvvvvvvkwk..",
+  "..kwkyyyyyykwk..",
+  "..kwkywyyyykwk..",
+  "..kwkyyyyyokwk..",
+  "..kwkooooookwk..",
   "..kwwkkkkkkwwk..",
   "...kwwwwwwwwk...",
   "....kkkkkkkk....",
- ], slots={'1':'w','2':'p','3':'s','4':'S','h':'w'}),
- "Moss": dict(head=[
-  "......kkkk......",
-  "....kkGGGGkk....",
-  "...kGGggggGGk...",
-  "..kGGkkkkkkGGk..",
-  "..kGkddddddkGk..",
-  "..kGkdkddkdkGk..",
-  "..kGkddddddkGk..",
-  "..kGkdddrddkGk..",
-  "..kGGkkkkkkGGk..",
-  "...kkGGGGGGkk...",
- ], slots={'1':'g','2':'n','3':'m','4':'n','h':'d'}),
+ ], slots={'1':'w','2':'o','3':'w','4':'S','h':'w'}),
  "Glitch": dict(head=[
   ".......rr.......",
   ".......kk.......",
