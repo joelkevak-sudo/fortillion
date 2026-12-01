@@ -1,0 +1,15 @@
+# day 1 · 2026-12-01
+## animal | broad | Name an animal that can't jump
+elephant=.35; sloth=.15; hippo|hippopotamus=.12; rhino|rhinoceros=.08; snail=.06; tortoise|turtle=.05; slug=.04; worm|earthworm=.04; snake=.03; jellyfish=.02; starfish|sea star=.02; whale=.02; octopus=.01; clam=.01; oyster=.005; sea anemone|anemone=.003
+## food | broad | Name a pizza topping
+pepperoni=.30; mushroom=.12; cheese|mozzarella=.10; pineapple=.10; ham=.06; sausage=.06; olive|black olive=.05; onion|red onion=.04; pepper|bell pepper|capsicum=.04; bacon=.03; chicken=.03; jalapeno|jalapenos=.02; anchovy|anchovies=.02; spinach=.01; tomato=.01; basil=.01; beef|ground beef|mince=.01; salami=.01; artichoke=.005; egg=.005; corn|sweetcorn=.005; prawn|shrimp=.005; feta=.003; garlic=.005; rocket|arugula=.003; chorizo=.004
+## island | niche | Name a named location from Chapter 1's original map
+tilted towers|tilted=.30; pleasant park=.15; retail row=.10; salty springs=.08; loot lake=.07; greasy grove=.05; dusty depot=.05; lucky landing=.04; fatal fields=.04; moisty mire=.03; wailing woods=.03; anarchy acres=.02; flush factory=.02; haunted hills=.02; junk junction=.02; lonely lodge=.02; snobby shores=.02; shifty shafts=.02; tomato town=.02
+## place | broad | Name a country in South America
+brazil=.30; argentina=.20; chile=.10; peru=.10; colombia=.10; venezuela=.05; ecuador=.04; bolivia=.04; uruguay=.03; paraguay=.02; guyana=.01; suriname=.01
+## sport | mid | Name a sport played with a racket
+tennis=.50; badminton=.20; squash=.10; table tennis|ping pong=.10; pickleball=.05; racquetball=.03; padel=.02
+## music | mid | Name an instrument you'd find in an orchestra
+violin=.30; cello=.10; trumpet=.08; flute=.08; timpani|drums|drum=.06; clarinet=.05; viola=.04; double bass|bass|contrabass=.04; trombone=.04; oboe=.03; french horn|horn=.03; harp=.03; piano=.03; bassoon=.02; tuba=.02; triangle=.02; cymbals|cymbal=.01; piccolo=.01; xylophone=.01; glockenspiel=.005; celesta=.002; cor anglais|english horn=.002; contrabassoon=.001
+## science | broad | Name a planet in our solar system
+mars=.30; jupiter=.20; saturn=.15; earth=.10; venus=.08; uranus=.06; neptune=.06; mercury=.05

@@ -1,0 +1,57 @@
+//! POST /api/answer {run_id, slot, text}: check an answer, build the tower,
+//! and return the result plus the next prompt (its timer starts now).
+//! An empty `text` means the timer ran out.
+
+use krillion::{body, db, game, http};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
+
+#[derive(Deserialize)]
+struct AnswerIn {
+    run_id: Uuid,
+    slot: i16,
+    text: String,
+}
+
+#[derive(Serialize)]
+struct AnswerOut {
+    correct: bool,
+    answer: Option<String>,
+    /// Share of players who gave this answer, 0..1.
+    share: f64,
+    height: i16,
+    state: game::RunState,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Error> {
+    run(service_fn(handler)).await
+}
+
+async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
+    if req.method() != "POST" {
+        return http::error(405, "use POST");
+    }
+    let Some(player) = game::player_id(&req) else {
+        return http::error(400, "missing x-player-id");
+    };
+    let Some(input) = body::json::<AnswerIn>(req).await else {
+        return http::error(400, "expected {run_id, slot, text}");
+    };
+    let pool = match db::pool().await {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("database unavailable: {e}");
+            return http::error(503, "database unavailable");
+        }
+    };
+    let (answer, share, height) = match game::submit(pool, player, input.run_id, input.slot, &input.text).await? {
+        Ok(r) => r,
+        Err(game::AnswerError::NotYourRun) => return http::error(404, "run not found"),
+        Err(game::AnswerError::NotOpen) => return http::error(409, "that prompt isn't open"),
+        Err(game::AnswerError::TooLate) => (None, 0.0, 0),
+    };
+    let state = game::advance(pool, input.run_id).await?;
+    http::json(200, &AnswerOut { correct: answer.is_some(), answer, share, height, state })
+}

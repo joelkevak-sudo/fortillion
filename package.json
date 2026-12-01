@@ -6,6 +6,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "db:prompts": "python3 scripts/build_prompts.py",
     "db:migrate": "scripts/migrate.sh"
   },
   "repository": {

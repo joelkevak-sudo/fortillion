@@ -1,0 +1,183 @@
+//! Answer matching and rarity scoring.
+//!
+//! Matching: a typed answer is normalised (case, accents, punctuation, leading
+//! articles, simple plurals) and compared against each valid answer's canonical
+//! name and aliases, with a small typo allowance for longer words.
+//!
+//! Scoring: the seed share counts as `SEED_WEIGHT` imaginary players, blended
+//! with real counts, so early days have sensible rarity and real players take
+//! over as they arrive. Height = min(30, round(5 * log2(1/p))), at least 1.
+
+pub const SEED_WEIGHT: f64 = 200.0;
+pub const MAX_HEIGHT: i32 = 30;
+
+/// Lowercase, fold common accents, keep letters/digits/spaces, collapse
+/// whitespace and drop a leading "the", "a" or "an".
+pub fn normalise(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.trim().chars().flat_map(char::to_lowercase) {
+        if matches!(ch, '\'' | '’' | '`') {
+            continue; // apostrophes vanish: "can't" == "cant"
+        }
+        let ch = fold(ch);
+        if ch.is_alphanumeric() {
+            out.push(ch);
+        } else if ch == '&' {
+            out.push_str(" and ");
+        } else if !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    for article in ["the ", "a ", "an "] {
+        if let Some(rest) = collapsed.strip_prefix(article) {
+            if !rest.is_empty() {
+                return rest.to_string();
+            }
+        }
+    }
+    collapsed
+}
+
+fn fold(ch: char) -> char {
+    match ch {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+        'ç' => 'c',
+        'è' | 'é' | 'ê' | 'ë' => 'e',
+        'ì' | 'í' | 'î' | 'ï' => 'i',
+        'ñ' => 'n',
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
+        'ù' | 'ú' | 'û' | 'ü' => 'u',
+        'ý' | 'ÿ' => 'y',
+        _ => ch,
+    }
+}
+
+/// Singular-ish form used as a second comparison key ("wolves" stays, "cats" -> "cat").
+fn singular(s: &str) -> &str {
+    if s.len() > 3 && s.ends_with('s') && !s.ends_with("ss") {
+        &s[..s.len() - 1]
+    } else {
+        s
+    }
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut cur = vec![0; b.len() + 1];
+    for i in 1..=a.len() {
+        cur[0] = i;
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            cur[j] = (prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + cost);
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    prev[b.len()]
+}
+
+fn typo_allowance(len: usize) -> usize {
+    match len {
+        0..=4 => 0,
+        5..=8 => 1,
+        _ => 2,
+    }
+}
+
+/// How closely `typed` matches `candidate` (both raw). None = no match;
+/// Some(0) = exact after normalisation, higher = more typos.
+pub fn match_distance(typed: &str, candidate: &str) -> Option<usize> {
+    let t = normalise(typed);
+    let c = normalise(candidate);
+    if t.is_empty() || c.is_empty() {
+        return None;
+    }
+    let (ts, cs) = (singular(&t), singular(&c));
+    if t == c || ts == cs {
+        return Some(0);
+    }
+    let d = levenshtein(ts, cs);
+    (d <= typo_allowance(cs.chars().count())).then_some(d)
+}
+
+/// A valid answer as stored for a prompt.
+#[derive(Debug, Clone)]
+pub struct Candidate {
+    pub id: i64,
+    pub canonical: String,
+    pub aliases: Vec<String>,
+}
+
+/// Best-matching answer id for what the player typed, if any.
+pub fn best_match(typed: &str, answers: &[Candidate]) -> Option<i64> {
+    answers
+        .iter()
+        .filter_map(|a| {
+            std::iter::once(&a.canonical)
+                .chain(a.aliases.iter())
+                .filter_map(|name| match_distance(typed, name))
+                .min()
+                .map(|d| (d, a.id))
+        })
+        .min_by_key(|(d, _)| *d)
+        .map(|(_, id)| id)
+}
+
+/// Share of players who gave this answer, blending the seed with real counts.
+pub fn share(seed_share: f64, count: i64, players: i64) -> f64 {
+    let p = (SEED_WEIGHT * seed_share + count as f64) / (SEED_WEIGHT + players as f64);
+    p.clamp(1e-9, 1.0)
+}
+
+/// Blocks built for a correct answer with share `p`.
+pub fn height(p: f64) -> i32 {
+    let h = (5.0 * (1.0 / p).log2()).round() as i32;
+    h.clamp(1, MAX_HEIGHT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cand(id: i64, c: &str, aliases: &[&str]) -> Candidate {
+        Candidate { id, canonical: c.into(), aliases: aliases.iter().map(|s| s.to_string()).collect() }
+    }
+
+    #[test]
+    fn normalises() {
+        assert_eq!(normalise("  The Pokémon!! "), "pokemon");
+        assert_eq!(normalise("Salt & Pepper"), "salt and pepper");
+        assert_eq!(normalise("A"), "a");
+    }
+
+    #[test]
+    fn matches_with_plurals_apostrophes_and_typos() {
+        assert_eq!(match_distance("Elephants", "elephant"), Some(0));
+        assert_eq!(match_distance("cant stop", "Can't Stop"), Some(0));
+        assert_eq!(match_distance("hippopotamas", "hippopotamus"), Some(1));
+        assert_eq!(match_distance("cat", "car"), None); // short words must be exact
+        assert_eq!(match_distance("", "cat"), None);
+    }
+
+    #[test]
+    fn picks_closest_answer() {
+        let answers = vec![cand(1, "sloth", &[]), cand(2, "slug", &["sea slug"]), cand(3, "elephant", &["elephants"])];
+        assert_eq!(best_match("sloth", &answers), Some(1));
+        assert_eq!(best_match("Sea Slugs", &answers), Some(2));
+        assert_eq!(best_match("elephent", &answers), Some(3));
+        assert_eq!(best_match("kangaroo", &answers), None);
+    }
+
+    #[test]
+    fn scoring_curve() {
+        assert_eq!(height(0.5), 5);
+        assert_eq!(height(0.01), 30); // 5*log2(100)=33.2 -> capped at 30
+        assert_eq!(height(1.0), 1);
+        // seed only: 10% share -> ~17 blocks
+        assert_eq!(height(share(0.10, 0, 0)), 17);
+        // real players pull it toward reality: nobody else said it in 800 players
+        assert!(height(share(0.10, 0, 800)) > 17);
+    }
+}

@@ -119,3 +119,23 @@ html, body {
 .answer-dock .secs { display: block; margin: 6px 0 2px; font-size: 26px; color: #9dff8a; text-shadow: 2px 2px 0 #0d0718; }
 .answer-dock .secs.low { color: #ff6b75; }
 .toast-float { white-space: nowrap; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+
+/* ---------- Game ---------- */
+[hidden] { display: none !important; }
+.picker { display: flex; justify-content: center; gap: 10px; margin: 0 0 14px; }
+.pick { padding: 6px; background: #0d0718; border: 3px solid var(--panel-edge); cursor: pointer; display: grid; place-items: end center; height: 84px; width: 64px; }
+.pick[aria-checked="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px #6b4b00; }
+.pick span { display: block; image-rendering: auto; }
+.tower { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 120px); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.tw-builder { margin-bottom: -2px; }
+.tw-new { animation: drop 0.35s ease-out both; }
+@keyframes drop { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tw-new { animation: none; } }
+.toast.info { background: #2a1a4a; box-shadow: inset 3px 3px 0 #4b2d86; }
+.play .toast-float { top: calc(max(10px, env(safe-area-inset-top)) + 34px + var(--card-h, 190px)); transform: translateX(-50%); }
+.play.done .prompt-card, .play.done .answer-dock, .play.done .toast-float { display: none; }
+.finish { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(calc(100% - 32px), 440px); max-height: calc(100% - 32px); overflow: auto; }
+.play.done .tower { bottom: auto; top: 16px; transform: translateX(-50%) scale(0.8); transform-origin: top center; opacity: 0.0; }
+.final { margin: 4px 0; font-family: "Pixelify Sans", ui-monospace, monospace; font-size: 48px; color: var(--gold); text-shadow: 4px 4px 0 #6b4b00; }
+.results { text-align: left; margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 22px; }
+.results li { display: flex; gap: 10px; align-items: center; }

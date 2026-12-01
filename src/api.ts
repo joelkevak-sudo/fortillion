@@ -20,3 +20,53 @@ export async function fetchToday(signal?: AbortSignal): Promise<Today> {
   }
   return (await res.json()) as Today;
 }
+
+// ---------- Daily run ----------
+
+export interface PromptView { slot: number; text: string; tier: string; icon: string; seconds_left: number }
+export interface SlotResult { slot: number; prompt: string; icon: string; typed: string | null; answer: string | null; height: number }
+export interface RunState {
+  run_id: string;
+  day_number: number;
+  total_height: number;
+  results: SlotResult[];
+  prompt: PromptView | null;
+  finished: boolean;
+}
+export interface AnswerResult { correct: boolean; answer: string | null; share: number; height: number; state: RunState }
+
+const PLAYER_KEY = "fortillion.player";
+
+/** Anonymous id kept in this browser so a run survives a refresh. */
+export function playerId(): string {
+  try {
+    const existing = localStorage.getItem(PLAYER_KEY);
+    if (existing) return existing;
+    const id = crypto.randomUUID();
+    localStorage.setItem(PLAYER_KEY, id);
+    return id;
+  } catch {
+    return (window as unknown as { __pid?: string }).__pid ??= crypto.randomUUID();
+  }
+}
+
+async function post<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-player-id": playerId() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const b = (await res.json()) as { error?: string };
+      if (b.error) message = b.error;
+    } catch { /* ignore */ }
+    throw new Error(message);
+  }
+  return (await res.json()) as T;
+}
+
+export const startRun = () => post<RunState>("/api/run");
+export const submitAnswer = (run_id: string, slot: number, text: string) =>
+  post<AnswerResult>("/api/answer", { run_id, slot, text });

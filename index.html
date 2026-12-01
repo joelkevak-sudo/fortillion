@@ -17,10 +17,39 @@
         <h1 class="title">Fortillion</h1>
         <p id="day" class="day">Loading today's build…</p>
         <p id="meta" class="meta"></p>
-        <button id="start" class="btn" type="button" disabled>Start</button>
+        <div id="picker" class="picker" role="radiogroup" aria-label="Choose your builder"></div>
+        <button id="start" class="btn btn-gold" type="button" disabled>Start</button>
         <p class="hint">7 prompts. 25 seconds each. The fewer players name it, the higher you build.</p>
       </section>
     </main>
+    <div id="play" class="play" hidden>
+      <div class="hud-stats"><span id="height">Height: 0</span><span id="tier">Wood</span></div>
+      <section class="prompt-card" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span class="chip"><span id="prompt-icon" class="icon"></span><span id="prompt-cat"></span></span>
+          <span class="chip" id="prompt-num"></span>
+        </div>
+        <p class="prompt-text" id="prompt-text"></p>
+        <p class="sub">The fewer players name it, the higher you build.</p>
+      </section>
+      <div class="toast-float"><span id="toast" class="toast" hidden role="status"></span></div>
+      <div id="tower" class="tower" aria-hidden="true"></div>
+      <form id="answer-form" class="answer-dock" autocomplete="off">
+        <div class="answer">
+          <input id="answer" class="input" maxlength="40" placeholder="Your answer…" aria-label="Your answer" autocapitalize="off" spellcheck="false" />
+          <button id="build" class="btn btn-gold" type="submit">Build</button>
+        </div>
+        <span class="secs" id="secs">25</span>
+        <div class="timer" id="timer"><span style="width:100%"></span></div>
+      </form>
+      <section id="finish" class="panel finish" hidden>
+        <p class="eyebrow">Today's build</p>
+        <p class="final"><span id="final-height">0</span> blocks</p>
+        <p class="meta">Top tier reached: <span id="final-tier">Wood</span></p>
+        <ol id="results" class="results"></ol>
+        <p class="hint">The full results screen with the leaderboard comes next. Come back tomorrow for a new build.</p>
+      </section>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
