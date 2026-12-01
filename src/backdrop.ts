@@ -11,6 +11,7 @@ const MIN_SCREENS_TALL = 1.8;
 const el = document.getElementById("backdrop") as HTMLDivElement;
 const img = document.createElement("img");
 img.src = "/backdrop-climb.jpg";
+img.srcset = "/backdrop-climb.jpg 1536w, /backdrop-climb-3072.jpg 3072w";
 img.alt = "";
 img.decoding = "async";
 el.appendChild(img);
@@ -25,6 +26,7 @@ function layout(): void {
   const h = IMG_H * scale;
   const x = (vw - w) / 2;
   const y = -(h - vh) * (1 - altitude);
+  img.sizes = `${Math.round(w)}px`;
   img.style.width = `${w}px`;
   img.style.height = `${h}px`;
   img.style.transform = `translate3d(${x}px, ${y}px, 0)`;
