@@ -10,25 +10,26 @@
   </head>
   <body>
     <div id="backdrop" aria-hidden="true"></div>
-    <main id="app">
-      <section class="panel" style="text-align:left">
+    <div class="play">
+      <div class="hud-stats"><span>Height: 0</span><span>Blocks built: 0</span></div>
+      <section class="prompt-card" aria-live="polite">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span class="chip"><span class="icon" style="background-position:-48px 0"></span>Animals</span>
-          <span class="chip">3 / 7</span>
+          <span class="chip">Prompt 3 of 7</span>
         </div>
-        <p class="prompt-text">Name an animal that can't jump.</p>
-        <p class="timer-label"><span>Time</span><span id="secs">25s</span></p>
-        <div class="timer" id="timer"><span style="width:100%"></span></div>
-        <form class="answer" onsubmit="return false">
+        <p class="prompt-text">Name an animal that can't jump</p>
+        <p class="sub">The fewer players name it, the higher you build.</p>
+      </section>
+      <div class="toast-float"><span class="toast good">+14 blocks · Metal</span></div>
+      <form class="answer-dock" onsubmit="return false">
+        <div class="answer">
           <input class="input" maxlength="40" placeholder="Your answer…" aria-label="Your answer" />
           <button class="btn btn-gold" type="submit">Build</button>
-        </form>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <span class="toast good">+14 blocks · Metal</span>
-          <span class="toast bad">Not on the list</span>
         </div>
-      </section>
-    </main>
+        <span class="secs" id="secs">25</span>
+        <div class="timer" id="timer"><span style="width:100%"></span></div>
+      </form>
+    </div>
     <script type="module" src="/src/ui-kit.ts"></script>
   </body>
 </html>

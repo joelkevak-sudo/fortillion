@@ -106,3 +106,16 @@ html, body {
 .toast { display: inline-block; margin-top: 14px; padding: 6px 12px; font-size: 24px; border: 3px solid #000; }
 .toast.good { background: #2f7d3a; box-shadow: inset 3px 3px 0 #4fbf5a; }
 .toast.bad { background: #7d2a22; box-shadow: inset 3px 3px 0 #b5473a; }
+
+/* ---------- Play screen layout: prompt pinned top, answer pinned bottom ---------- */
+.play { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.play > * { pointer-events: auto; }
+.hud-stats { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(calc(100% - 32px), 520px); display: flex; justify-content: space-between; font-size: 22px; text-shadow: 2px 2px 0 #0d0718; }
+.prompt-card { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 34px); left: 50%; transform: translateX(-50%); width: min(calc(100% - 32px), 520px); background: var(--panel); border: 4px solid var(--panel-edge); box-shadow: 0 0 0 4px #0d0718; padding: 12px 14px 14px; }
+.prompt-card .prompt-text { margin: 8px 0 6px; font-size: clamp(28px, 6vw, 36px); }
+.prompt-card .sub { margin: 0; color: var(--ink-quiet); font-size: 20px; }
+.answer-dock { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(calc(100% - 32px), 520px); text-align: center; }
+.answer-dock .answer { margin-top: 0; }
+.answer-dock .secs { display: block; margin: 6px 0 2px; font-size: 26px; color: #9dff8a; text-shadow: 2px 2px 0 #0d0718; }
+.answer-dock .secs.low { color: #ff6b75; }
+.toast-float { white-space: nowrap; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }

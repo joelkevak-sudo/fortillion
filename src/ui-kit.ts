@@ -10,5 +10,6 @@ setInterval(() => {
   left = left <= 0 ? 25 : left - 1;
   bar.style.width = `calc(${(left / 25) * 100}% - 4px)`;
   timer.classList.toggle("low", left <= 5);
-  secs.textContent = `${left}s`;
+  secs.textContent = `${left}`;
+  secs.classList.toggle("low", left <= 5);
 }, 1000);
