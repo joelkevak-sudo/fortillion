@@ -3,7 +3,7 @@
 // setAltitude() as the tower grows, Krillion-style but upward.
 
 const IMG_W = 1536;
-const IMG_H = 2752;
+const IMG_H = 2784;
 // The scene is drawn at least this many viewports tall, so even a wide desktop
 // screen has a real climb from the ground to the sky.
 const MIN_SCREENS_TALL = 1.8;
