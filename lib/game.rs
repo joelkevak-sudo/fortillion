@@ -190,6 +190,15 @@ pub enum AnswerError {
     TooLate,
 }
 
+/// What happened to one guess. Wrong guesses leave the prompt open, Krillion
+/// style: keep guessing until you hit a valid answer or the clock runs out.
+pub enum Outcome {
+    Correct { answer: String, share: f64, height: i16 },
+    Wrong,
+    /// Empty guess = the player's timer ran out; the prompt closes with 0.
+    GaveUp,
+}
+
 /// Records an answer for the open slot. Returns the matched answer name
 /// (None if not on the list), its share of players, and the blocks built.
 pub async fn submit(
@@ -198,7 +207,7 @@ pub async fn submit(
     run: Uuid,
     slot: i16,
     typed: &str,
-) -> Result<Result<(Option<String>, f64, i16), AnswerError>, sqlx::Error> {
+) -> Result<Result<Outcome, AnswerError>, sqlx::Error> {
     let now = Utc::now();
     let typed: String = typed.trim().chars().take(40).collect();
     let mut tx = pool.begin().await?;
@@ -243,6 +252,11 @@ pub async fn submit(
         .collect();
 
     let matched = if typed.is_empty() { None } else { score::best_match(&typed, &candidates) };
+    if matched.is_none() && !typed.is_empty() {
+        // Not on the list: nothing is recorded and the clock keeps running.
+        tx.rollback().await?;
+        return Ok(Ok(Outcome::Wrong));
+    }
 
     let (name, share, height) = match matched {
         Some(answer_id) => {
@@ -284,5 +298,8 @@ pub async fn submit(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Ok((name.map(|(_, n)| n), share, height)))
+    Ok(Ok(match name {
+        Some((_, answer)) => Outcome::Correct { answer, share, height },
+        None => Outcome::GaveUp,
+    }))
 }

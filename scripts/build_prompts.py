@@ -48,6 +48,11 @@ for path in src:
             print(f"warning: {path} slot {slot} shares sum to only {total:.2f}", file=sys.stderr)
         out.append(f"INSERT INTO prompts (day, slot, text, tier, icon) VALUES ({q(date)}, {slot}, {q(text)}, {q(tier)}, {q(icon)})"
                    f" ON CONFLICT (day, slot) DO UPDATE SET text = EXCLUDED.text, tier = EXCLUDED.tier, icon = EXCLUDED.icon;")
+        # Drop answers no longer on this prompt's list (e.g. the prompt text changed).
+        keep = ", ".join(q(c) for c, _, _ in answers)
+        gone = f"SELECT a.id FROM answers a JOIN prompts p ON p.id = a.prompt_id WHERE p.day = {q(date)} AND p.slot = {slot} AND a.canonical NOT IN ({keep})"
+        out.append(f"UPDATE run_answers SET answer_id = NULL WHERE answer_id IN ({gone});")
+        out.append(f"DELETE FROM answers WHERE id IN ({gone});")
         for canon, aliases, share in answers:
             arr = "ARRAY[" + ", ".join(q(a) for a in aliases) + "]::text[]" if aliases else "'{}'::text[]"
             out.append(f"INSERT INTO answers (prompt_id, canonical, aliases, seed_share) SELECT id, {q(canon)}, {arr}, {share}"

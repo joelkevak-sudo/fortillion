@@ -33,13 +33,18 @@ export interface RunState {
   prompt: PromptView | null;
   finished: boolean;
 }
-export interface AnswerResult { correct: boolean; answer: string | null; share: number; height: number; state: RunState }
+export interface AnswerResult { correct: boolean; keep_going: boolean; answer: string | null; share: number; height: number; state: RunState }
 
 const PLAYER_KEY = "fortillion.player";
 
 /** Anonymous id kept in this browser so a run survives a refresh. */
 export function playerId(): string {
   try {
+    // ?newplayer starts over as a fresh player (handy for testing).
+    if (new URLSearchParams(location.search).has("newplayer") && !sessionStorage.getItem("fortillion.fresh")) {
+      sessionStorage.setItem("fortillion.fresh", "1");
+      localStorage.removeItem(PLAYER_KEY);
+    }
     const existing = localStorage.getItem(PLAYER_KEY);
     if (existing) return existing;
     const id = crypto.randomUUID();

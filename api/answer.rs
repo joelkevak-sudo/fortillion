@@ -1,6 +1,7 @@
 //! POST /api/answer {run_id, slot, text}: check an answer, build the tower,
 //! and return the result plus the next prompt (its timer starts now).
-//! An empty `text` means the timer ran out.
+//! A guess that isn't on the list keeps the prompt open (unlimited guesses
+//! until the 25s run out). An empty `text` means the timer ran out.
 
 use krillion::{body, db, game, http};
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,8 @@ struct AnswerIn {
 #[derive(Serialize)]
 struct AnswerOut {
     correct: bool,
+    /// True when the guess wasn't on the list and the prompt is still open.
+    keep_going: bool,
     answer: Option<String>,
     /// Share of players who gave this answer, 0..1.
     share: f64,
@@ -46,12 +49,13 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
             return http::error(503, "database unavailable");
         }
     };
-    let (answer, share, height) = match game::submit(pool, player, input.run_id, input.slot, &input.text).await? {
-        Ok(r) => r,
+    let (answer, share, height, keep_going) = match game::submit(pool, player, input.run_id, input.slot, &input.text).await? {
+        Ok(game::Outcome::Correct { answer, share, height }) => (Some(answer), share, height, false),
+        Ok(game::Outcome::Wrong) => (None, 0.0, 0, true),
+        Ok(game::Outcome::GaveUp) | Err(game::AnswerError::TooLate) => (None, 0.0, 0, false),
         Err(game::AnswerError::NotYourRun) => return http::error(404, "run not found"),
         Err(game::AnswerError::NotOpen) => return http::error(409, "that prompt isn't open"),
-        Err(game::AnswerError::TooLate) => (None, 0.0, 0),
     };
     let state = game::advance(pool, input.run_id).await?;
-    http::json(200, &AnswerOut { correct: answer.is_some(), answer, share, height, state })
+    http::json(200, &AnswerOut { correct: answer.is_some(), keep_going, answer, share, height, state })
 }

@@ -70,6 +70,18 @@ function showPrompt(p: PromptView): void {
   timer = window.setInterval(tick, 200);
 }
 
+function resume(secondsLeft: number): void {
+  const input = $<HTMLInputElement>("answer");
+  input.value = "";
+  input.disabled = false;
+  $<HTMLButtonElement>("build").disabled = false;
+  input.focus({ preventScroll: true });
+  // Keep whichever clock is stricter: ours or the server's.
+  deadline = Math.min(deadline, performance.now() + secondsLeft * 1000);
+  tick();
+  timer = window.setInterval(tick, 200);
+}
+
 function tick(): void {
   const left = Math.max(0, (deadline - performance.now()) / 1000);
   const secs = Math.ceil(left);
@@ -88,6 +100,14 @@ async function send(text: string): Promise<void> {
   $<HTMLButtonElement>("build").disabled = true;
   try {
     const res = await submitAnswer(state.run_id, state.prompt.slot, text);
+    if (res.keep_going && res.state.prompt) {
+      // Not on the list: shake, clear and keep guessing on the same clock.
+      showToast(`"${text}" isn't on the list · keep guessing`, "bad");
+      const input = $<HTMLInputElement>("answer");
+      input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake");
+      resume(res.state.prompt.seconds_left);
+      return;
+    }
     announce(res, text);
     render(res.state);
   } catch (e) {
@@ -104,10 +124,8 @@ function announce(res: AnswerResult, typed: string): void {
     const pct = res.share * 100;
     const said = pct < 1 ? "under 1%" : `${Math.round(pct)}%`;
     showToast(`+${res.height} blocks · ${res.answer} · ${said} said it`, "good");
-  } else if (!typed) {
-    showToast("Time's up · 0 blocks", "bad");
   } else {
-    showToast(`"${typed}" isn't on the list · 0 blocks`, "bad");
+    showToast(typed ? "Too late · 0 blocks" : "Time's up · 0 blocks", "bad");
   }
 }
 
@@ -168,7 +186,7 @@ function finish(s: RunState): void {
       const ic = document.createElement("span");
       ic.setAttribute("style", iconStyle(r.icon, 20));
       const txt = document.createElement("span");
-      txt.textContent = r.answer ? `${r.answer} (+${r.height})` : r.typed ? `"${r.typed}" · not on list` : "no answer";
+      txt.textContent = r.answer ? `${r.answer} (+${r.height})` : "time ran out";
       li.append(ic, txt);
       return li;
     }),

@@ -78,12 +78,18 @@ fn levenshtein(a: &str, b: &str) -> usize {
     prev[b.len()]
 }
 
+/// Generous on purpose: under time pressure people mistype a lot.
 fn typo_allowance(len: usize) -> usize {
     match len {
-        0..=4 => 0,
-        5..=8 => 1,
-        _ => 2,
+        0..=3 => 0,
+        4..=5 => 1,
+        6..=9 => 2,
+        _ => 3,
     }
+}
+
+fn squash(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
 /// How closely `typed` matches `candidate` (both raw). None = no match;
@@ -98,8 +104,14 @@ pub fn match_distance(typed: &str, candidate: &str) -> Option<usize> {
     if t == c || ts == cs {
         return Some(0);
     }
-    let d = levenshtein(ts, cs);
-    (d <= typo_allowance(cs.chars().count())).then_some(d)
+    // Spacing and hyphens never matter: "pingpong" == "ping pong", "xray" == "x-ray".
+    let (tq, cq) = (squash(ts), squash(cs));
+    if tq == cq {
+        return Some(0);
+    }
+    // Compare both the as-typed and singular forms, so "flos" still finds "floss".
+    let d = levenshtein(&tq, &cq).min(levenshtein(&squash(&t), &squash(&c)));
+    (d <= typo_allowance(squash(&c).chars().count())).then_some(d + 1)
 }
 
 /// A valid answer as stored for a prompt.
@@ -156,8 +168,14 @@ mod tests {
     fn matches_with_plurals_apostrophes_and_typos() {
         assert_eq!(match_distance("Elephants", "elephant"), Some(0));
         assert_eq!(match_distance("cant stop", "Can't Stop"), Some(0));
-        assert_eq!(match_distance("hippopotamas", "hippopotamus"), Some(1));
-        assert_eq!(match_distance("cat", "car"), None); // short words must be exact
+        assert_eq!(match_distance("hippopotamas", "hippopotamus"), Some(2));
+        assert_eq!(match_distance("cat", "car"), None); // 3-letter words must be exact
+        assert_eq!(match_distance("pingpong", "ping pong"), Some(0));
+        assert_eq!(match_distance("tilted towrs", "Tilted Towers"), Some(2));
+        assert_eq!(match_distance("pleasent prak", "pleasant park"), Some(4));
+        assert_eq!(match_distance("drift", "floss"), None);
+        assert_eq!(match_distance("flos", "Floss"), Some(2));
+        assert_eq!(match_distance("orange justis", "Orange Justice"), Some(3));
         assert_eq!(match_distance("", "cat"), None);
     }
 
@@ -166,7 +184,7 @@ mod tests {
         let answers = vec![cand(1, "sloth", &[]), cand(2, "slug", &["sea slug"]), cand(3, "elephant", &["elephants"])];
         assert_eq!(best_match("sloth", &answers), Some(1));
         assert_eq!(best_match("Sea Slugs", &answers), Some(2));
-        assert_eq!(best_match("elephent", &answers), Some(3));
+        assert_eq!(best_match("elefant", &answers), Some(3));
         assert_eq!(best_match("kangaroo", &answers), None);
     }
 

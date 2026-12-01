@@ -139,3 +139,7 @@ html, body {
 .final { margin: 4px 0; font-family: "Pixelify Sans", ui-monospace, monospace; font-size: 48px; color: var(--gold); text-shadow: 4px 4px 0 #6b4b00; }
 .results { text-align: left; margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 22px; }
 .results li { display: flex; gap: 10px; align-items: center; }
+
+.shake { animation: shake 0.3s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
