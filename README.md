@@ -23,7 +23,7 @@ Development plan: https://claude.ai/artifact/Mo7dVrmXBLLwVa3y9jjWpi
 
 1. Add Neon Postgres to the Vercel project from the Marketplace. It sets `DATABASE_URL`.
 2. Optionally set `LAUNCH_DATE` (YYYY-MM-DD, defaults to 2026-12-01). Day 1 is that date.
-3. Apply the schema and schedule 60 days: `DATABASE_URL=... npm run db:migrate -- 2026-12-01`.
+3. Apply the schema and schedule 60 days: paste `db/setup.sql` into the Neon SQL editor and run it, or run `DATABASE_URL=... npm run db:migrate -- 2026-12-01`.
 4. Deploy: import the repo at vercel.com/new, or run `vercel deploy`.
 
 ## Local development
