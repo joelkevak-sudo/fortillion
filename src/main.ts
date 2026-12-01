@@ -1,4 +1,5 @@
 import "./style.css";
+import "./backdrop";
 import { fetchToday, type Today } from "./api";
 
 const dayEl = document.getElementById("day") as HTMLParagraphElement;

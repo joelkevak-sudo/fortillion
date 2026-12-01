@@ -24,8 +24,22 @@ html, body {
 #backdrop {
   position: fixed;
   inset: 0;
-  background: #3b1784 url("/backdrop.jpg") 55% 50% / cover no-repeat;
+  overflow: hidden;
+  background: #2a1460;
   z-index: 0;
+}
+
+#backdrop img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  will-change: transform;
+  transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #backdrop img { transition: none; }
 }
 
 #app {
