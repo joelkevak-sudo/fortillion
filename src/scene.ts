@@ -1,12 +1,12 @@
-// Pixel-art backdrop in an early battle-royale cartoon style: bold dark
-// outlines, flat two- and three-tone shading, crooked wooden buildings,
-// player-built ramps, a balloon bus in a bright sky and the purple storm
-// closing in. Drawn procedurally at 320x180 and scaled up with
-// nearest-neighbour. Original art: nothing is traced from any game.
+// Pixel-art backdrop in an early battle-royale cartoon style: a storm-purple
+// lakeside with a swirling vortex, a rocky plateau, chunky trees and stone
+// ruins, all with bold dark outlines and flat cel shading. Drawn
+// procedurally at 320x180 and scaled up with nearest-neighbour.
+// Original art: nothing is traced from any game.
 
 const W = 320;
 const H = 180;
-const HORIZON = 118;
+const HORIZON = 120;
 
 type RGB = [number, number, number];
 
@@ -154,291 +154,234 @@ function rng(seed: number) {
 
 // ---------------------------------------------------------------- scenery
 
+const Q = {
+  sky0: hex("#2a0f66"),
+  sky1: hex("#3b1784"),
+  sky2: hex("#4e21a0"),
+  sky3: hex("#6430bb"),
+  sky4: hex("#7c44cf"),
+  swirl0: hex("#8f5fe0"),
+  swirl1: hex("#b08cf0"),
+  swirl2: hex("#dccbff"),
+  core: hex("#fff0fb"),
+  coreGlow: hex("#ff9ce6"),
+  far: hex("#6a4fa3"),
+  pine0: hex("#1f5a3a"),
+  pine1: hex("#2e7a48"),
+  pine2: hex("#47995a"),
+  cliff0: hex("#5c3622"),
+  cliff1: hex("#7f4e2e"),
+  cliff2: hex("#a26a3e"),
+  cliff3: hex("#c78d58"),
+  water0: hex("#3a1c80"),
+  water1: hex("#4f2aa0"),
+  water2: hex("#6c45c4"),
+  shine: hex("#d6c2ff"),
+  stone0: hex("#8f8aa6"),
+  stone1: hex("#b5b0c9"),
+  stone2: hex("#d4d0e2"),
+};
+
+const WATER_TOP = 136;
+
 function sky(b: Layer): void {
-  const bands = [P.sky0, P.sky1, P.sky2, P.sky3];
+  const bands = [Q.sky0, Q.sky1, Q.sky2, Q.sky3, Q.sky4];
   for (let y = 0; y < HORIZON; y++) {
-    const c = bands[Math.min(bands.length - 1, Math.floor((y / HORIZON) * bands.length * 1.1))];
-    for (let x = 0; x < W; x++) b.set(x, y, c);
+    for (let x = 0; x < W; x++) {
+      const t = y / HORIZON + 0.04 * Math.sin(x / 29 + y / 13);
+      b.set(x, y, bands[Math.max(0, Math.min(bands.length - 1, Math.floor(t * bands.length)))]);
+    }
   }
+  // Storm vortex: broad flat spiral bands of cloud around a bright rift.
+  const cx = 206;
+  const cy = 44;
+  for (let y = 0; y < HORIZON - 2; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = (x - cx) / 1.5;
+      const dy = (y - cy) / 0.6;
+      const r = Math.hypot(dx, dy);
+      if (r < 5 || r > 160) continue;
+      const a = Math.atan2(dy, dx);
+      const arm = Math.sin(a * 3 - Math.log(r) * 4.2);
+      const fade = Math.max(0, 1 - r / 160) * (0.6 + 0.4 * Math.sin(r / 10));
+      const v = (arm * 0.5 + 0.5) * fade * 1.3;
+      if (v < 0.25) continue;
+      b.set(x, y, v > 0.75 ? Q.swirl2 : v > 0.5 ? Q.swirl1 : Q.swirl0);
+    }
+  }
+  // Rift.
+  b.ellipse(cx, cy, 12, 5, (nx, ny) => (nx * nx + ny * ny < 0.3 ? Q.core : Q.coreGlow));
 }
 
-function cloud(b: Layer, x: number, y: number, s: number): void {
+function stoneWall(b: Layer, x: number, gy: number, w: number, h: number): void {
   draw(b, (l) => {
-    const puffs: [number, number, number][] = [
-      [0, 0, 1],
-      [-0.9, 0.3, 0.7],
-      [0.95, 0.25, 0.75],
-      [0.35, -0.45, 0.7],
-      [-0.4, -0.3, 0.6],
-    ];
-    for (const [dx, dy, r] of puffs) {
-      l.ellipse(x + dx * s, y + dy * s, r * s * 1.2, r * s * 0.8, (_nx, ny) => (ny > 0.35 ? P.cloudShade : P.cloud));
+    for (let y = 0; y < h; y++) {
+      for (let i = 0; i < w; i++) {
+        const mortar = y % 5 === 4 || (i + (Math.floor(y / 5) % 2) * 4) % 8 === 0;
+        l.set(x + i, gy - h + y, y === 0 ? Q.stone2 : mortar ? Q.stone0 : Q.stone1);
+      }
     }
-    l.rect(x - s * 1.6, y + s * 0.2, s * 3.3, s * 0.55, P.cloudShade);
   });
 }
 
-function storm(b: Layer): void {
-  // The storm wall sweeping in from the right: a translucent purple curtain
-  // with vertical swirling streaks and a bright leading edge, drawn over
-  // whatever is behind it.
-  const edge = (y: number) => 264 + Math.round(5 * Math.sin(y / 13) + 2 * Math.sin(y / 4));
-  const mix = (a: RGB, c: RGB, t: number): RGB => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
-  for (let y = 0; y < H; y++) {
-    const e = edge(y);
-    for (let x = e; x < W; x++) {
-      const d = x - e;
-      const under = b.px[y * W + x] ?? P.sky0;
-      const streak = Math.sin(x / 3.2 + Math.sin(y / 17) * 3) + 0.6 * Math.sin(x / 9 - y / 23);
-      const tone = streak > 0.9 ? P.storm2 : streak < -0.7 ? P.storm0 : P.storm1;
-      let c = mix(under, tone, d < 10 ? 0.55 + d * 0.025 : 0.8);
-      if (d < 2) c = P.storm3;
-      else if (d < 4) c = mix(P.storm3, tone, 0.5);
-      b.set(x, y, [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])]);
+function pine(b: Layer, x: number, gy: number, h: number): void {
+  draw(b, (l) => {
+    l.rect(x - 1, gy - 3, 2, 3, P.bark0);
+    // Three stacked tiers, each a flat-shaded triangle.
+    for (let k = 0; k < 3; k++) {
+      const by = gy - 3 - k * h * 0.28;
+      const half = h * (0.34 - k * 0.08);
+      const top = by - h * 0.45;
+      l.poly(
+        [
+          [x - half, by],
+          [x + half, by],
+          [x, top],
+        ],
+        (px) => (px < x - half * 0.25 ? Q.pine2 : px > x + half * 0.3 ? Q.pine0 : Q.pine1),
+      );
     }
-  }
+  });
 }
 
-function farTown(b: Layer): void {
-  // Rolling hills.
-  for (let x = 0; x < W; x++) {
-    const h = 14 + Math.round(5 * Math.sin(x / 27) + 3 * Math.sin(x / 11 + 2));
-    for (let y = HORIZON - h; y < HORIZON + 4; y++) b.set(x, y, y < HORIZON - h + 2 ? P.farHill : P.farHillDark);
+/** A chunky "broccoli" tree: twisting trunk, clustered canopy puffs,
+ * each puff inked separately so the clusters read like a comic. */
+function bigTree(b: Layer, x: number, gy: number, s: number, seed: number): void {
+  const rand = rng(seed);
+  const trunkH = s * 1.6;
+  draw(b, (l) => {
+    for (let y = 0; y < trunkH + s * 0.3; y++) {
+      const sway = Math.sin(y / (s * 0.45)) * s * 0.14;
+      const w = Math.max(2, s * 0.26 * (1 - (y / trunkH) * 0.5));
+      for (let i = 0; i < w; i++) l.set(x + sway - w / 2 + i, gy - y, i < w * 0.4 ? P.bark1 : P.bark0);
+    }
+  });
+  const cy = gy - trunkH - s * 0.35;
+  const puffs: [number, number, number][] = [];
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + rand() * 0.6;
+    puffs.push([Math.cos(a) * 0.7, Math.sin(a) * 0.42 - 0.05, 0.5 + rand() * 0.18]);
   }
-  // A crooked skyline of leaning towers in the distance.
-  const towers: [number, number, number, number][] = [
-    // x, width, height, lean (pixels the top shifts)
-    [118, 9, 30, -2],
-    [129, 7, 22, 2],
-    [138, 11, 38, 3],
-    [151, 8, 26, -3],
-    [161, 10, 33, 1],
-    [173, 7, 20, -2],
-  ];
-  for (const [x, w, h, lean] of towers) {
-    draw(
-      b,
-      (l) => {
-        const base = HORIZON - 6;
-        l.poly(
-          [
-            [x, base],
-            [x + w, base],
-            [x + w + lean, base - h + (lean > 0 ? 2 : 0)],
-            [x + lean, base - h + (lean < 0 ? 2 : 0)],
-          ],
-          (px) => (px < x + lean / 2 + w / 3 ? P.town1 : P.town0),
-        );
-        for (let wy = base - h + 5; wy < base - 3; wy += 5) {
-          const off = Math.round((lean * (base - wy)) / h);
-          for (let wx = x + 2; wx < x + w - 1; wx += 3) l.set(wx + off, wy, P.townWin);
-        }
-      },
-      P.farHillDark,
+  puffs.push([0, -0.2, 0.75]);
+  puffs.push([-0.15, -0.55, 0.5]);
+  // Back puffs first (higher on screen), front puffs last.
+  puffs.sort((p, q) => p[1] - q[1]);
+  for (const [dx, dy, r] of puffs) {
+    draw(b, (l) =>
+      l.ellipse(x + dx * s, cy + dy * s, r * s, r * s * 0.8, (nx, ny) =>
+        nx + ny * 1.2 > 0.55 ? P.leaf0 : nx + ny * 1.2 < -0.5 ? P.leaf2 : P.leaf1,
+      ),
     );
   }
 }
 
-function ground(b: Layer): void {
+function farShore(b: Layer): void {
   for (let x = 0; x < W; x++) {
-    const top = HORIZON + Math.round(3 * Math.sin(x / 19) + 2 * Math.sin(x / 7));
-    for (let y = top; y < H; y++) {
-      const d = y - top;
-      const c = d < 2 ? P.grass3 : d < 18 ? P.grass2 : d < 40 ? P.grass1 : P.grass0;
-      b.set(x, y, c);
-    }
-    b.set(x, top - 1, P.ink);
+    const h = 6 + Math.round(3 * Math.sin(x / 23) + 2 * Math.sin(x / 9));
+    for (let y = HORIZON - h; y < HORIZON; y++) b.set(x, y, Q.far);
   }
-  // A dirt path winding forward.
-  for (let y = HORIZON + 6; y < H; y++) {
-    const t = (y - HORIZON) / (H - HORIZON);
-    const cx = 186 - t * 40 + Math.sin(t * 5) * 8;
-    const half = 2 + t * 12;
-    for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) {
-      const edge = x === Math.round(cx - half) || x === Math.round(cx + half);
-      b.set(x, y, edge ? P.bark1 : P.dirt);
+  for (let x = 0; x < W; x++) {
+    for (let y = HORIZON; y < WATER_TOP; y++) {
+      const d = y - HORIZON;
+      b.set(x, y, d < 2 ? P.grass3 : d < 8 ? P.grass2 : P.grass1);
+    }
+    b.set(x, HORIZON - 1, P.ink);
+  }
+  stoneWall(b, 98, HORIZON + 2, 30, 16);
+  stoneWall(b, 106, HORIZON - 14, 12, 6);
+  stoneWall(b, 140, HORIZON + 4, 40, 9);
+  pine(b, 138, HORIZON + 4, 26);
+  pine(b, 128, HORIZON + 6, 16);
+  bigTree(b, 166, HORIZON + 10, 8, 3);
+  bigTree(b, 190, HORIZON + 12, 9, 9);
+  pine(b, 214, HORIZON + 8, 20);
+}
+
+function plateau(b: Layer): void {
+  const x0 = 222;
+  const x1 = 312;
+  const topY = 86;
+  draw(b, (l) => {
+    for (let x = x0; x < x1; x++) {
+      const t = (x - x0) / (x1 - x0);
+      const slope = t < 0.16 ? (0.16 - t) * 170 : t > 0.86 ? (t - 0.86) * 200 : 0;
+      const top = Math.round(topY + 3 * Math.sin(t * 13) + slope);
+      for (let y = top; y < WATER_TOP + 4; y++) {
+        const strata = Math.floor((y + Math.sin(x / 7) * 2.5) / 6) % 3;
+        const face = t < 0.16 ? 3 : t > 0.86 ? 0 : strata === 0 ? 2 : 1;
+        let c = [Q.cliff0, Q.cliff1, Q.cliff2, Q.cliff3][face];
+        if (y - top < 3) c = y - top === 0 ? P.grass3 : P.grass2;
+        else if (strata !== Math.floor((y - 1 + Math.sin(x / 7) * 2.5) / 6) % 3) c = Q.cliff0;
+        l.set(x, y, c);
+      }
+    }
+  });
+  pine(b, 238, topY + 2, 26);
+  bigTree(b, 258, topY + 2, 10, 21);
+  bigTree(b, 288, topY + 1, 9, 27);
+  pine(b, 304, topY + 6, 18);
+}
+
+function lake(b: Layer): void {
+  for (let y = WATER_TOP; y < H; y++) {
+    const depth = (y - WATER_TOP) / (H - WATER_TOP);
+    const srcY = Math.round(WATER_TOP - (y - WATER_TOP) * 1.5 - 1);
+    const ripple = Math.round(Math.sin(y * 1.1) * (1 + depth * 2));
+    for (let x = 0; x < W; x++) {
+      const src = b.px[Math.max(0, srcY) * W + Math.min(W - 1, Math.max(0, x + ripple))] ?? Q.sky2;
+      // Posterise the reflection into the water palette for a flat look.
+      const lum = (src[0] * 0.3 + src[1] * 0.5 + src[2] * 0.2) / 255;
+      b.set(x, y, lum > 0.5 ? Q.water2 : lum > 0.33 ? Q.water1 : Q.water0);
     }
   }
-  // Grass tufts.
-  const rand = rng(5);
-  for (let i = 0; i < 70; i++) {
+  const rand = rng(99);
+  for (let i = 0; i < 60; i++) {
     const x = Math.floor(rand() * W);
-    const y = HORIZON + 8 + Math.floor(rand() * (H - HORIZON - 8));
+    const y = WATER_TOP + 3 + Math.floor(rand() * (H - WATER_TOP - 4));
+    const len = 3 + Math.floor(rand() * 6);
+    for (let k = 0; k < len; k++) b.set(x + k, y, Q.shine);
+  }
+  for (let x = 0; x < W; x++) b.set(x, WATER_TOP, P.ink);
+}
+
+function nearBank(b: Layer): void {
+  draw(b, (l) => {
+    for (let x = 0; x < 200; x++) {
+      const t = x / 200;
+      const top = Math.round(WATER_TOP - 8 + t * t * 56 + 2 * Math.sin(x / 9));
+      for (let y = top; y < H; y++) {
+        const d = y - top;
+        let c = d < 2 ? P.grass3 : d < 14 ? P.grass2 : d < 30 ? P.grass1 : P.grass0;
+        if (t > 0.5 && d >= 2 && d < 5) c = P.dirt;
+        l.set(x, y, c);
+      }
+    }
+  });
+  const rand = rng(5);
+  for (let i = 0; i < 60; i++) {
+    const x = Math.floor(rand() * 170);
+    const t = x / 200;
+    const top = Math.round(WATER_TOP - 8 + t * t * 56);
+    const y = top + 5 + Math.floor(rand() * Math.max(1, H - top - 5));
     b.set(x, y, P.grass3);
     b.set(x - 1, y - 1, P.grass3);
     b.set(x + 1, y - 1, P.grass3);
   }
 }
 
-function tree(b: Layer, x: number, gy: number, s: number): void {
-  draw(b, (l) => {
+function boulder(b: Layer, x: number, gy: number, s: number): void {
+  draw(b, (l) =>
     l.poly(
       [
-        [x - s * 0.18, gy],
-        [x + s * 0.18, gy],
-        [x + s * 0.1, gy - s * 1.2],
-        [x - s * 0.1, gy - s * 1.2],
+        [x - s, gy],
+        [x + s, gy],
+        [x + s * 0.8, gy - s * 0.6],
+        [x + s * 0.1, gy - s * 1.05],
+        [x - s * 0.7, gy - s * 0.75],
       ],
-      (px) => (px < x ? P.bark1 : P.bark0),
-    );
-    const cy = gy - s * 1.55;
-    l.ellipse(x, cy, s * 0.95, s * 0.78, (nx, ny) => (nx + ny > 0.55 ? P.leaf0 : nx + ny < -0.6 ? P.leaf2 : P.leaf1));
-    l.ellipse(x - s * 0.55, cy + s * 0.3, s * 0.55, s * 0.45, (nx, ny) => (nx + ny > 0.4 ? P.leaf0 : P.leaf1));
-    l.ellipse(x + s * 0.6, cy + s * 0.25, s * 0.5, s * 0.42, (nx, ny) => (nx + ny > 0.2 ? P.leaf0 : P.leaf1));
-  });
-}
-
-function crookedHouse(b: Layer, x: number, gy: number): void {
-  // Two wonky storeys, each leaning a different way, under a lopsided roof.
-  draw(b, (l) => {
-    // Ground floor: planks.
-    l.poly(
-      [
-        [x, gy],
-        [x + 34, gy],
-        [x + 35, gy - 18],
-        [x + 1, gy - 19],
-      ],
-      (px, py) => ((py - gy) % 4 === 0 ? P.wood0 : px < x + 8 ? P.wood2 : P.wood1),
-    );
-    // Upper floor: blue siding, leaning right.
-    l.poly(
-      [
-        [x + 2, gy - 19],
-        [x + 34, gy - 18],
-        [x + 37, gy - 34],
-        [x + 5, gy - 36],
-      ],
-      (px, py) => ((py - gy) % 3 === 0 ? P.wallBlue0 : px < x + 10 ? P.wallBlue1 : P.wallBlue0),
-    );
-    // Lopsided roof with an overhang.
-    l.poly(
-      [
-        [x - 3, gy - 35],
-        [x + 41, gy - 33],
-        [x + 25, gy - 50],
-      ],
-      (px, py) => (px + py * 0.6 < x + 25 + (gy - 50) * 0.6 ? P.roof1 : P.roof0),
-    );
-    // Chimney, slightly bent.
-    l.poly(
-      [
-        [x + 30, gy - 42],
-        [x + 34, gy - 41],
-        [x + 35, gy - 49],
-        [x + 31, gy - 50],
-      ],
-      P.wood0,
-    );
-    // Door and windows, none quite square.
-    l.poly(
-      [
-        [x + 14, gy],
-        [x + 21, gy],
-        [x + 21, gy - 11],
-        [x + 14, gy - 12],
-      ],
-      P.windowDark,
-    );
-    l.poly(
-      [
-        [x + 4, gy - 8],
-        [x + 10, gy - 8],
-        [x + 10, gy - 14],
-        [x + 4, gy - 13],
-      ],
-      P.window,
-    );
-    l.poly(
-      [
-        [x + 25, gy - 7],
-        [x + 31, gy - 8],
-        [x + 31, gy - 14],
-        [x + 25, gy - 13],
-      ],
-      P.window,
-    );
-    l.poly(
-      [
-        [x + 10, gy - 23],
-        [x + 18, gy - 23],
-        [x + 19, gy - 31],
-        [x + 11, gy - 30],
-      ],
-      P.window,
-    );
-    l.poly(
-      [
-        [x + 24, gy - 22],
-        [x + 31, gy - 22],
-        [x + 32, gy - 29],
-        [x + 25, gy - 29],
-      ],
-      P.windowDark,
-    );
-  });
-}
-
-/** A player-built wooden structure: two ramps and a wall, plank-gridded. */
-function playerBuild(b: Layer, x: number, gy: number): void {
-  const tile = 14;
-  const plank = (l: Layer, pts: [number, number][]) =>
-    l.poly(pts, (px, py) => {
-      const gx = (((px - x) % 7) + 7) % 7;
-      const gyy = (((py - gy) % 5) + 5) % 5;
-      return gx === 0 || gyy === 0 ? P.wood0 : (px + py) % 9 === 0 ? P.wood2 : P.wood1;
-    });
-  draw(b, (l) => {
-    // Wall piece.
-    plank(l, [
-      [x + tile * 2, gy],
-      [x + tile * 3, gy],
-      [x + tile * 3, gy - tile],
-      [x + tile * 2, gy - tile],
-    ]);
-    // Lower ramp.
-    plank(l, [
-      [x, gy],
-      [x + tile * 2, gy],
-      [x + tile * 2, gy - tile],
-    ]);
-    // Upper ramp on top of the wall.
-    plank(l, [
-      [x + tile * 2, gy - tile],
-      [x + tile * 3, gy - tile],
-      [x + tile * 4, gy - tile * 2],
-      [x + tile * 3, gy - tile * 2],
-    ]);
-    // Frame posts.
-    l.line(x + tile * 2, gy, x + tile * 2, gy - tile, P.bark0);
-    l.line(x + tile * 3, gy, x + tile * 3, gy - tile, P.bark0);
-  });
-}
-
-function balloonBus(b: Layer, x: number, y: number): void {
-  draw(b, (l) => {
-    // Balloon.
-    l.ellipse(x + 14, y - 16, 13, 12, (nx, ny) => (nx < -0.35 && ny < 0.2 ? P.balloon2 : nx > 0.3 || ny > 0.55 ? P.balloon0 : P.balloon1));
-    // Ropes.
-    l.line(x + 4, y - 7, x + 3, y + 1, P.ink);
-    l.line(x + 24, y - 7, x + 25, y + 1, P.ink);
-    // Bus body.
-    l.poly(
-      [
-        [x, y + 1],
-        [x + 30, y + 1],
-        [x + 31, y + 12],
-        [x - 1, y + 12],
-      ],
-      (_px, py) => (py < y + 3 ? P.busBlue1 : py < y + 9 ? P.busBlue0 : P.busYellow0),
-    );
-    // Windows strip.
-    for (let wx = x + 3; wx < x + 27; wx += 5) l.rect(wx, y + 3, 3, 3, P.window);
-    // Yellow stripe and wheels.
-    l.rect(x, y + 8, 31, 2, P.busYellow1);
-    l.ellipse(x + 6, y + 13, 2.5, 2.5, P.tire);
-    l.ellipse(x + 24, y + 13, 2.5, 2.5, P.tire);
-  });
+      (px, py) => (px - x + (py - gy) * 1.2 < -s * 0.4 ? Q.stone2 : px - x > s * 0.35 ? Q.stone0 : Q.stone1),
+    ),
+  );
 }
 
 function chest(b: Layer, x: number, gy: number): void {
@@ -470,21 +413,6 @@ function chest(b: Layer, x: number, gy: number): void {
   b.set(x + 12, gy - 15, P.gold2);
 }
 
-function rock(b: Layer, x: number, gy: number, s: number): void {
-  draw(b, (l) =>
-    l.poly(
-      [
-        [x - s, gy],
-        [x + s, gy],
-        [x + s * 0.7, gy - s * 0.7],
-        [x - s * 0.1, gy - s],
-        [x - s * 0.8, gy - s * 0.6],
-      ],
-      (px, py) => (px - x + (py - gy) < -s * 0.3 ? P.rock1 : P.rock0),
-    ),
-  );
-}
-
 export function drawScene(canvas: HTMLCanvasElement): void {
   canvas.width = W;
   canvas.height = H;
@@ -494,26 +422,20 @@ export function drawScene(canvas: HTMLCanvasElement): void {
 
   const b = new Layer();
   sky(b);
-  cloud(b, 46, 26, 9);
-  cloud(b, 150, 16, 7);
-  cloud(b, 216, 40, 6);
-  farTown(b);
-  balloonBus(b, 186, 30);
-  ground(b);
-  tree(b, 16, HORIZON + 10, 12);
-  crookedHouse(b, 34, HORIZON + 12);
-  tree(b, 98, HORIZON + 8, 9);
-  playerBuild(b, 196, HORIZON + 22);
-  tree(b, 296, HORIZON + 14, 11);
-  rock(b, 120, HORIZON + 30, 6);
-  chest(b, 132, HORIZON + 44);
-  tree(b, 62, H + 2, 20);
-  rock(b, 254, H - 8, 9);
-  storm(b);
+  farShore(b);
+  plateau(b);
+  boulder(b, 132, WATER_TOP - 1, 5);
+  lake(b);
+  nearBank(b);
+  bigTree(b, 62, 160, 22, 7);
+  draw(b, (l) => l.ellipse(28, 160, 14, 9, (nx, ny) => (nx + ny > 0.4 ? P.leaf0 : nx + ny < -0.5 ? P.leaf2 : P.leaf1)));
+  boulder(b, 10, 152, 9);
+  boulder(b, 118, 164, 7);
+  chest(b, 92, 162);
 
   const img = ctx.createImageData(W, H);
   for (let i = 0; i < W * H; i++) {
-    const c = b.px[i] ?? P.sky0;
+    const c = b.px[i] ?? Q.sky0;
     img.data[i * 4] = c[0];
     img.data[i * 4 + 1] = c[1];
     img.data[i * 4 + 2] = c[2];
