@@ -4,7 +4,7 @@
 
 import { startRun, submitAnswer, type RunState, type PromptView, type AnswerResult } from "./api";
 import { setAltitude } from "./backdrop";
-import { tile, tierIndex, TIERS, iconStyle, builders, drawBuilder } from "./sprites";
+import { tile, tierIndex, TIERS, iconStyle, builders, drawBuilder, PLATFORM } from "./sprites";
 
 const BLOCK_UNITS = 6; // one tower tile per 6 blocks built
 const ALTITUDE_TOP = 180; // total blocks at which the camera reaches the stars
@@ -136,7 +136,7 @@ function showToast(text: string, kind: "good" | "bad" | "info"): void {
   el.className = `toast ${kind}`;
   el.hidden = false;
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (el.hidden = true), 2600);
+  toastTimer = window.setTimeout(() => (el.hidden = true), 1600);
 }
 
 // ---------- Tower ----------
@@ -158,6 +158,8 @@ function drawTower(total: number, animate: boolean): void {
     if (animate && i >= shownTiles) t.classList.add("tw-new");
     tower.append(t);
   }
+  // Everyone starts on a 1x1 platform; the tower rises from it.
+  if (first === 0) tower.append(tile(PLATFORM, false, px));
   shownTiles = tiles;
   void builders().then((a) => {
     const scale = px === 2 ? 0.3 : 0.38;
@@ -165,9 +167,9 @@ function drawTower(total: number, animate: boolean): void {
     if (animate) {
       let f = 0;
       anim = window.setInterval(() => {
-        drawBuilder(who, a, builder, f < 9 ? "climb" : "idle", f, scale);
-        if (++f > 9) window.clearInterval(anim);
-      }, 140);
+        drawBuilder(who, a, builder, f < 6 ? "climb" : "idle", f, scale);
+        if (++f > 6) window.clearInterval(anim);
+      }, 70);
     } else {
       drawBuilder(who, a, builder, "idle", 0, scale);
     }

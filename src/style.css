@@ -35,7 +35,7 @@ html, body {
   left: 0;
   max-width: none;
   will-change: transform;
-  transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -128,7 +128,7 @@ html, body {
 .pick span { display: block; image-rendering: auto; }
 .tower { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 120px); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .tw-builder { margin-bottom: -2px; }
-.tw-new { animation: drop 0.35s ease-out both; }
+.tw-new { animation: drop 0.18s ease-out both; }
 @keyframes drop { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tw-new { animation: none; } }
 .toast.info { background: #2a1a4a; box-shadow: inset 3px 3px 0 #4b2d86; }
@@ -140,6 +140,6 @@ html, body {
 .results { text-align: left; margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 22px; }
 .results li { display: flex; gap: 10px; align-items: center; }
 
-.shake { animation: shake 0.3s; }
+.shake { animation: shake 0.22s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
 @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }

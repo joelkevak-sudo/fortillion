@@ -15,12 +15,14 @@ export function tierIndex(height: number): number {
   return t;
 }
 
+export const PLATFORM = 5; // column of the starting platform in tiles.png
+
 /** A tower tile (row 1) or cap (row 0) from tiles.png at `px` per art pixel. */
 export function tile(tier: number, cap: boolean, px: number): HTMLDivElement {
   const el = document.createElement("div");
   el.className = cap ? "tw-cap" : "tw-block";
   const s = 16 * px;
-  el.style.cssText = `width:${s}px;height:${s}px;background:url(/sprites/tiles.png) ${-tier * s}px ${cap ? 0 : -s}px / ${80 * px}px ${32 * px}px no-repeat;image-rendering:pixelated`;
+  el.style.cssText = `width:${s}px;height:${s}px;background:url(/sprites/tiles.png) ${-tier * s}px ${cap ? 0 : -s}px / ${96 * px}px ${32 * px}px no-repeat;image-rendering:pixelated`;
   return el;
 }
 

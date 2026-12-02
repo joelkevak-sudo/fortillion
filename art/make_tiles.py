@@ -176,6 +176,24 @@ def storm_block():
         px[x,y] = bolt
     return outline(im)
 
+def platform():
+    """Starting platform: grass-topped earth block the builder stands on at height 0."""
+    im = tile(); px = im.load()
+    dirt, dirt_d, dirt_l = hexc("8a5a34"), hexc("5a3a22"), hexc("a8734a")
+    grass, grass_l, grass_d = hexc("4fbf5a"), hexc("7fe07a"), hexc("2f7d3a")
+    for y in range(T):
+        for x in range(T): px[x,y] = dirt
+    rnd = random.Random(7)
+    for _ in range(14):
+        x, y = rnd.randint(1,14), rnd.randint(6,14)
+        px[x,y] = rnd.choice([dirt_d, dirt_l])
+    for y in range(1,5):
+        for x in range(1,T-1): px[x,y] = grass
+    for x in range(1,T-1): px[x,1] = grass_l
+    for x in range(1,T-1,2): px[x,5] = grass_d   # ragged grass edge
+    for x in range(2,T-1,3): px[x,6] = grass_d
+    return outline(im)
+
 tiers = [
     ("wood",  wood(),        cap_roof(hexc("b8763e"), hexc("7a4522"), hexc("4a2a14"))),
     ("brick", brick(),       cap_battlement(hexc("b5473a"), hexc("d9685a"), hexc("7d2a22"))),
@@ -184,8 +202,9 @@ tiers = [
     ("storm", storm_block(), cap_storm_eye()),
 ]
 
-sheet = Image.new("RGBA", (T*len(tiers), T*2), (0,0,0,0))
+sheet = Image.new("RGBA", (T*(len(tiers)+1), T*2), (0,0,0,0))
 for i,(name,blk,cap) in enumerate(tiers):
     sheet.paste(blk, (i*T, T)); sheet.alpha_composite(cap, (i*T, 0))
+sheet.paste(platform(), (len(tiers)*T, T))  # column 5, bottom row
 sheet.save(os.path.join(OUT, "tiles.png"))
 print("wrote", os.path.join(OUT, "tiles.png"), sheet.size)
