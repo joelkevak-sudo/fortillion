@@ -1,5 +1,6 @@
 //! POST /api/answer {run_id, slot, text}: check an answer, build the tower,
-//! and return the result plus the next prompt (its timer starts now).
+//! and return the result. The next prompt opens only when the player asks
+//! for it (POST /api/run), so reading the result card costs no time.
 //! A guess that isn't on the list keeps the prompt open (unlimited guesses
 //! until the 25s run out). An empty `text` means the timer ran out.
 
@@ -24,6 +25,8 @@ struct AnswerOut {
     /// Share of players who gave this answer, 0..1.
     share: f64,
     height: i16,
+    /// The answer most players gave, for the result card.
+    top_answer: Option<String>,
     state: game::RunState,
 }
 
@@ -56,6 +59,7 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
         Err(game::AnswerError::NotYourRun) => return http::error(404, "run not found"),
         Err(game::AnswerError::NotOpen) => return http::error(409, "that prompt isn't open"),
     };
-    let state = game::advance(pool, input.run_id).await?;
-    http::json(200, &AnswerOut { correct: answer.is_some(), keep_going, answer, share, height, state })
+    let state = game::advance(pool, input.run_id, false).await?;
+    let top_answer = if keep_going { None } else { game::top_answer(pool, input.run_id, input.slot).await? };
+    http::json(200, &AnswerOut { correct: answer.is_some(), keep_going, answer, share, height, top_answer, state })
 }

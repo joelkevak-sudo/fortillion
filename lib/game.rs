@@ -12,6 +12,8 @@ pub const PROMPTS_PER_DAY: i16 = 7;
 pub const SECONDS_PER_PROMPT: i64 = 25;
 /// Extra seconds allowed for network lag before an answer counts as late.
 pub const GRACE_SECONDS: i64 = 3;
+/// The 3-2-1 countdown the client plays before a prompt; its clock starts after.
+pub const COUNTDOWN_MS: i64 = 2400;
 
 #[derive(Serialize)]
 pub struct PromptView {
@@ -20,6 +22,10 @@ pub struct PromptView {
     pub tier: String,
     pub icon: String,
     pub seconds_left: i64,
+    /// Milliseconds left on the clock (counted from the end of the countdown).
+    pub ms_left: i64,
+    /// Milliseconds of countdown still to play before the clock starts.
+    pub starts_in_ms: i64,
 }
 
 #[derive(Serialize)]
@@ -93,8 +99,10 @@ async fn expire_overdue(tx: &mut Transaction<'_, Postgres>, run: Uuid, now: Date
 }
 
 /// Brings the run up to date and returns what the player should see now:
-/// the open prompt (starting its timer if needed) or the finished result.
-pub async fn advance(pool: &PgPool, run: Uuid) -> Result<RunState, sqlx::Error> {
+/// the open prompt or the finished result. With `open_next`, the next prompt
+/// is opened if none is open (its clock starts after the countdown); without
+/// it, the player stays on the result of the last prompt.
+pub async fn advance(pool: &PgPool, run: Uuid, open_next: bool) -> Result<RunState, sqlx::Error> {
     let now = Utc::now();
     let mut tx = pool.begin().await?;
     // Lock the run so two tabs can't race each other.
@@ -114,26 +122,26 @@ pub async fn advance(pool: &PgPool, run: Uuid) -> Result<RunState, sqlx::Error> 
     .fetch_optional(&mut *tx)
     .await?;
 
+    let done: i64 = sqlx::query_scalar("SELECT count(*) FROM run_answers WHERE run_id = $1 AND answered_at IS NOT NULL")
+        .bind(run)
+        .fetch_one(&mut *tx)
+        .await?;
+    let finished = done >= PROMPTS_PER_DAY as i64;
+
     let open_slot = match open {
         Some((slot, shown_at)) => Some((slot, shown_at)),
-        None => {
-            let done: i64 = sqlx::query_scalar("SELECT count(*) FROM run_answers WHERE run_id = $1")
+        None if open_next && !finished => {
+            let slot = done as i16 + 1;
+            let shown_at = now + chrono::Duration::milliseconds(COUNTDOWN_MS);
+            sqlx::query("INSERT INTO run_answers (run_id, slot, shown_at) VALUES ($1, $2, $3)")
                 .bind(run)
-                .fetch_one(&mut *tx)
+                .bind(slot)
+                .bind(shown_at)
+                .execute(&mut *tx)
                 .await?;
-            if done < PROMPTS_PER_DAY as i64 {
-                let slot = done as i16 + 1;
-                sqlx::query("INSERT INTO run_answers (run_id, slot, shown_at) VALUES ($1, $2, $3)")
-                    .bind(run)
-                    .bind(slot)
-                    .bind(now)
-                    .execute(&mut *tx)
-                    .await?;
-                Some((slot, now))
-            } else {
-                None
-            }
+            Some((slot, shown_at))
         }
+        None => None,
     };
 
     let total: i32 = sqlx::query_scalar(
@@ -142,7 +150,7 @@ pub async fn advance(pool: &PgPool, run: Uuid) -> Result<RunState, sqlx::Error> 
          WHERE id = $1 RETURNING total_height",
     )
     .bind(run)
-    .bind(open_slot.is_none())
+    .bind(finished)
     .fetch_one(&mut *tx)
     .await?;
 
@@ -154,15 +162,18 @@ pub async fn advance(pool: &PgPool, run: Uuid) -> Result<RunState, sqlx::Error> 
                     .bind(slot)
                     .fetch_one(&mut *tx)
                     .await?;
-            let left = (shown_at + chrono::Duration::seconds(SECONDS_PER_PROMPT) - now).num_seconds();
-            Some(PromptView { slot, text, tier, icon, seconds_left: left.clamp(0, SECONDS_PER_PROMPT) })
+            let ms_left = (shown_at + chrono::Duration::seconds(SECONDS_PER_PROMPT) - now)
+                .num_milliseconds()
+                .clamp(0, SECONDS_PER_PROMPT * 1000);
+            let starts_in_ms = (shown_at - now).num_milliseconds().max(0);
+            Some(PromptView { slot, text, tier, icon, seconds_left: (ms_left + 999) / 1000, ms_left, starts_in_ms })
         }
         None => None,
     };
 
     let results = results(&mut tx, run, day).await?;
     tx.commit().await?;
-    Ok(RunState { run_id: run, day_number, total_height: total, finished: prompt.is_none(), results, prompt })
+    Ok(RunState { run_id: run, day_number, total_height: total, finished, results, prompt })
 }
 
 async fn results(tx: &mut Transaction<'_, Postgres>, run: Uuid, day: NaiveDate) -> Result<Vec<SlotResult>, sqlx::Error> {
@@ -230,6 +241,11 @@ pub async fn submit(
     .fetch_optional(&mut *tx)
     .await?;
     let Some(shown_at) = shown else { return Ok(Err(AnswerError::NotOpen)) };
+    if now + chrono::Duration::milliseconds(500) < shown_at {
+        // Still counting down: the guess doesn't count and isn't stored.
+        tx.rollback().await?;
+        return Ok(Ok(Outcome::Wrong));
+    }
     if now > deadline(shown_at) {
         expire_overdue(&mut tx, run, now).await?;
         tx.commit().await?;
@@ -302,4 +318,22 @@ pub async fn submit(
         Some((_, answer)) => Outcome::Correct { answer, share, height },
         None => Outcome::GaveUp,
     }))
+}
+
+/// The answer most players have given (seed blended with real counts), for
+/// the result card's "most said" line.
+pub async fn top_answer(pool: &PgPool, run: Uuid, slot: i16) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT a.canonical FROM runs r
+         JOIN prompts p ON p.day = r.day AND p.slot = $2
+         JOIN answers a ON a.prompt_id = p.id
+         LEFT JOIN answer_counts c ON c.prompt_id = p.id AND c.answer_id = a.id
+         WHERE r.id = $1
+         ORDER BY a.seed_share * 200 + COALESCE(c.count, 0) DESC, a.canonical
+         LIMIT 1",
+    )
+    .bind(run)
+    .bind(slot)
+    .fetch_optional(pool)
+    .await
 }

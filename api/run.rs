@@ -1,5 +1,6 @@
 //! POST /api/run: start (or resume) today's run for this browser's player id.
-//! Returns the open prompt with its remaining seconds, or the finished result.
+//! Opens the next prompt if none is open (after a short countdown) and returns
+//! it with its remaining time, or the finished result.
 
 use chrono::Utc;
 use krillion::{day, db, game, http};
@@ -34,6 +35,6 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     }
     game::ensure_player(pool, player).await?;
     let run_id = game::ensure_run(pool, player, date).await?;
-    let state = game::advance(pool, run_id).await?;
+    let state = game::advance(pool, run_id, true).await?;
     http::json(200, &state)
 }

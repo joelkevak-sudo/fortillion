@@ -1,8 +1,29 @@
 import "./style.css";
-import "./backdrop";
 import { fetchToday, type Today } from "./api";
-import { play, wireInput, chooseBuilder, chosenBuilder } from "./game";
+import { play, wireInput, chooseBuilder, chosenBuilder, demo } from "./game";
 import { builders, drawBuilder } from "./sprites";
+import * as world from "./world";
+import { isMuted, setMuted, unlock } from "./sfx";
+
+world.setBuilder(chosenBuilder());
+world.setHeight(0);
+world.setFocus(0.72);
+
+// Sound toggle (top right), remembered per browser.
+const mute = document.getElementById("mute") as HTMLButtonElement;
+const showMute = () => {
+  mute.setAttribute("aria-pressed", String(isMuted()));
+  mute.setAttribute("aria-label", isMuted() ? "Sound off" : "Sound on");
+  mute.textContent = isMuted() ? "🔇" : "🔊";
+};
+mute.addEventListener("click", () => { unlock(); setMuted(!isMuted()); showMute(); });
+showMute();
+
+const demoParam = new URLSearchParams(location.search).get("demo");
+if (demoParam !== null) {
+  const hs = demoParam ? demoParam.split(",").map(Number) : [6, 14, 0, 23, 9, 30, 11];
+  document.addEventListener("click", () => void demo(hs), { once: true });
+}
 
 const dayEl = document.getElementById("day") as HTMLParagraphElement;
 const metaEl = document.getElementById("meta") as HTMLParagraphElement;

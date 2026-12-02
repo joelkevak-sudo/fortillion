@@ -2,18 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#1b1030" />
     <title>Fortillion</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=VT323&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/sprites/builders.png" as="image" />
+    <link rel="preload" href="/sprites/tiles.png" as="image" />
   </head>
   <body>
-    <div id="backdrop" aria-hidden="true"></div>
+    <canvas id="world" aria-hidden="true"></canvas>
+
+    <button id="mute" class="icon-btn mute" type="button" aria-label="Sound on" aria-pressed="false"></button>
+
     <main id="app">
-      <section class="panel" aria-live="polite">
-        <p class="eyebrow">Daily build</p>
+      <section class="panel start" aria-live="polite">
         <h1 class="title">Fortillion</h1>
         <p id="day" class="day">Loading today's build…</p>
         <p id="meta" class="meta"></p>
@@ -22,26 +26,46 @@
         <p class="hint">7 prompts, 25 seconds each, unlimited guesses. The fewer players name your answer, the higher you build.</p>
       </section>
     </main>
+
     <div id="play" class="play" hidden>
-      <div class="hud-stats"><span id="height">Height: 0</span><span id="tier">Wood</span></div>
-      <section class="prompt-card" aria-live="polite">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <span class="chip"><span id="prompt-icon" class="icon"></span><span id="prompt-cat"></span></span>
-          <span class="chip" id="prompt-num"></span>
+      <div class="hud">
+        <span class="hud-h">Height <b id="height">0</b></span>
+        <span class="mats" id="mats"></span>
+      </div>
+
+      <section id="prompt-card" class="prompt-card" aria-live="polite">
+        <div class="prompt-head">
+          <span id="prompt-num">Prompt 1 of 7</span>
+          <span class="cat"><span id="prompt-icon" class="icon"></span><span id="prompt-cat"></span></span>
         </div>
         <p class="prompt-text" id="prompt-text"></p>
-        <p class="sub">The fewer players name it, the higher you build.</p>
+        <p class="sub">The fewer players name it, the higher you build</p>
       </section>
-      <div class="toast-float"><span id="toast" class="toast" hidden role="status"></span></div>
-      <div id="tower" class="tower" aria-hidden="true"></div>
-      <form id="answer-form" class="answer-dock" autocomplete="off">
+
+      <div id="countdown" class="countdown" hidden aria-live="assertive">
+        <span id="count-num" class="count-num">3</span>
+        <span id="count-label" class="count-label">Prompt 1 of 7</span>
+      </div>
+
+      <form id="answer-form" class="dock" autocomplete="off">
+        <p id="nope" class="nope" aria-live="polite"></p>
         <div class="answer">
-          <input id="answer" class="input" maxlength="40" placeholder="Your answer…" aria-label="Your answer" autocapitalize="off" spellcheck="false" />
+          <input id="answer" class="input" maxlength="40" placeholder="Type an answer…" aria-label="Your answer" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
           <button id="build" class="btn btn-gold" type="submit">Build</button>
         </div>
-        <span class="secs" id="secs">25</span>
-        <div class="timer" id="timer"><span style="width:100%"></span></div>
+        <div class="timer" id="timer"><span id="timer-fill"></span><b id="secs">25</b></div>
       </form>
+
+      <section id="result" class="result" hidden aria-live="polite">
+        <p id="r-prompt" class="r-prompt"></p>
+        <div id="r-badge" class="r-badge"></div>
+        <p id="r-rarity" class="r-rarity"></p>
+        <p id="r-answer" class="r-answer"></p>
+        <p id="r-detail" class="r-detail"></p>
+        <p id="r-blocks" class="r-blocks"></p>
+        <button id="next" class="btn btn-gold" type="button">Next prompt</button>
+      </section>
+
       <section id="finish" class="panel finish" hidden>
         <p class="eyebrow">Today's build</p>
         <p class="final"><span id="final-height">0</span> blocks</p>

@@ -23,7 +23,7 @@ export async function fetchToday(signal?: AbortSignal): Promise<Today> {
 
 // ---------- Daily run ----------
 
-export interface PromptView { slot: number; text: string; tier: string; icon: string; seconds_left: number }
+export interface PromptView { slot: number; text: string; tier: string; icon: string; seconds_left: number; ms_left: number; starts_in_ms: number }
 export interface SlotResult { slot: number; prompt: string; icon: string; typed: string | null; answer: string | null; height: number }
 export interface RunState {
   run_id: string;
@@ -33,7 +33,7 @@ export interface RunState {
   prompt: PromptView | null;
   finished: boolean;
 }
-export interface AnswerResult { correct: boolean; keep_going: boolean; answer: string | null; share: number; height: number; state: RunState }
+export interface AnswerResult { correct: boolean; keep_going: boolean; answer: string | null; share: number; height: number; top_answer: string | null; state: RunState }
 
 const PLAYER_KEY = "fortillion.player";
 

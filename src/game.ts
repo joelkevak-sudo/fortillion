@@ -1,57 +1,93 @@
-// The daily run on the client: prompt card at the top, answer dock at the
-// bottom, and the tower (with the player's builder on top) growing between.
-// The server owns the clock and the scoring; this file only shows it.
+// The daily run, Krillion-style: 3-2-1 countdown, prompt drops in, keep
+// guessing until a valid answer or the clock runs out, then the builder
+// builds block by block while the counter climbs through the rarities, and
+// a result card waits for "Next prompt". The server owns the clock and the
+// scoring; this file only shows it.
 
 import { startRun, submitAnswer, type RunState, type PromptView, type AnswerResult } from "./api";
-import { setAltitude } from "./backdrop";
-import { tile, tierIndex, TIERS, iconStyle, builders, drawBuilder, PLATFORM } from "./sprites";
+import * as world from "./world";
+import { RARITIES, rarityOf, TIERS, tierIndex } from "./world";
+import { iconStyle } from "./sprites";
+import { sfx, unlock } from "./sfx";
 
-const BLOCK_UNITS = 6; // one tower tile per 6 blocks built
-const ALTITUDE_TOP = 180; // total blocks at which the camera reaches the stars
-const MAX_VISIBLE_TILES = 9;
 const CATEGORY: Record<string, string> = {
   island: "The Island", food: "Food", animal: "Animals", place: "Places",
   sport: "Sport", music: "Music", screen: "Film & TV", science: "Science",
 };
+const BLURB: Record<string, string> = {
+  Common: "Plenty of players built this.",
+  Uncommon: "A fair few players built this.",
+  Rare: "Not many players built this.",
+  Epic: "Few players thought of this.",
+  Legendary: "Hardly anyone built this.",
+  Mythic: "Almost nobody built this.",
+};
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 let state: RunState | null = null;
-let timer = 0;
+let prompt: PromptView | null = null;
 let deadline = 0;
+let raf = 0;
 let busy = false;
-let builder = "blond";
+let lastTick = 99;
+let onNext: (() => void) | null = null;
 
 export function chosenBuilder(): string {
   try { return localStorage.getItem("fortillion.builder") ?? "blond"; } catch { return "blond"; }
 }
 export function chooseBuilder(name: string): void {
-  builder = name;
+  world.setBuilder(name);
   try { localStorage.setItem("fortillion.builder", name); } catch { /* fine */ }
 }
 
 export async function play(): Promise<void> {
-  builder = chosenBuilder();
-  $("app").hidden = true;
-  $("play").hidden = false;
-  showToast("Loading today's build…", "info");
+  unlock();
+  sfx.click();
+  $("app").classList.add("leaving");
   try {
     const first = await startRun();
-    $("toast").hidden = true;
-    render(first, true);
+    $("app").hidden = true;
+    $("play").hidden = false;
+    world.setHeight(first.total_height);
+    hud(first.total_height);
+    state = first;
+    if (first.finished || !first.prompt) return finish(first);
+    void begin(first.prompt);
   } catch (e) {
-    showToast(e instanceof Error ? e.message : "Couldn't start. Try again.", "bad");
+    $("app").classList.remove("leaving");
+    $("meta").textContent = e instanceof Error ? e.message : "Couldn't start. Try again.";
   }
 }
 
-function render(next: RunState, first = false): void {
-  state = next;
-  $("height").textContent = `Height: ${next.total_height}`;
-  $("tier").textContent = TIERS[tierIndex(next.total_height)].name;
-  drawTower(next.total_height, !first);
-  setAltitude(Math.min(1, next.total_height / ALTITUDE_TOP));
-  if (next.finished || !next.prompt) return finish(next);
-  showPrompt(next.prompt);
+// ---------- Prompt ----------
+
+async function begin(p: PromptView): Promise<void> {
+  const got = performance.now();
+  prompt = p;
+  deadline = got + p.starts_in_ms + p.ms_left;
+  world.setFocus(0.6);
+  $("prompt-card").classList.remove("in");
+  $("answer-form").classList.remove("in");
+  if (p.starts_in_ms > 250) await countdown(p.slot, p.starts_in_ms);
+  showPrompt(p);
+}
+
+async function countdown(slot: number, ms: number): Promise<void> {
+  const el = $("countdown");
+  const num = $("count-num");
+  $("count-label").textContent = `Prompt ${slot} of 7`;
+  el.hidden = false;
+  const steps = 3;
+  const each = ms / steps;
+  for (let i = steps; i >= 1; i--) {
+    num.textContent = String(i);
+    num.classList.remove("pop"); void num.offsetWidth; num.classList.add("pop");
+    sfx.count(false);
+    await wait(each);
+  }
+  el.hidden = true;
 }
 
 function showPrompt(p: PromptView): void {
@@ -59,127 +95,182 @@ function showPrompt(p: PromptView): void {
   $("prompt-cat").textContent = CATEGORY[p.icon] ?? p.icon;
   $("prompt-num").textContent = `Prompt ${p.slot} of 7`;
   $("prompt-text").textContent = p.text;
+  $("nope").textContent = "";
   const input = $<HTMLInputElement>("answer");
   input.value = "";
   input.disabled = false;
   $<HTMLButtonElement>("build").disabled = false;
+  $("prompt-card").classList.add("in");
+  $("answer-form").classList.add("in");
+  sfx.count(true);
   input.focus({ preventScroll: true });
-  deadline = performance.now() + p.seconds_left * 1000;
-  tick();
-  window.clearInterval(timer);
-  timer = window.setInterval(tick, 200);
-}
-
-function resume(secondsLeft: number): void {
-  const input = $<HTMLInputElement>("answer");
-  input.value = "";
-  input.disabled = false;
-  $<HTMLButtonElement>("build").disabled = false;
-  input.focus({ preventScroll: true });
-  // Keep whichever clock is stricter: ours or the server's.
-  deadline = Math.min(deadline, performance.now() + secondsLeft * 1000);
-  tick();
-  timer = window.setInterval(tick, 200);
+  lastTick = 99;
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(tick);
 }
 
 function tick(): void {
   const left = Math.max(0, (deadline - performance.now()) / 1000);
   const secs = Math.ceil(left);
   $("secs").textContent = String(secs);
-  $("secs").classList.toggle("low", secs <= 5);
-  $("timer").classList.toggle("low", secs <= 5);
-  ($("timer").firstElementChild as HTMLElement).style.width = `calc(${(left / 25) * 100}% - 4px)`;
-  if (left <= 0) void send("");
+  $("timer").classList.toggle("low", left <= 5);
+  $("timer-fill").style.transform = `scaleX(${left / 25})`;
+  if (secs <= 5 && secs < lastTick && secs > 0) sfx.tick();
+  lastTick = secs;
+  if (left <= 0) { void send(""); return; }
+  raf = requestAnimationFrame(tick);
+}
+
+function hidePrompt(): void {
+  cancelAnimationFrame(raf);
+  $("prompt-card").classList.remove("in");
+  $("answer-form").classList.remove("in");
+  $<HTMLInputElement>("answer").blur();
 }
 
 async function send(text: string): Promise<void> {
-  if (busy || !state?.prompt) return;
+  if (busy || !state || !prompt) return;
   busy = true;
-  window.clearInterval(timer);
-  $<HTMLInputElement>("answer").disabled = true;
-  $<HTMLButtonElement>("build").disabled = true;
+  const slot = prompt.slot;
+  const input = $<HTMLInputElement>("answer");
   try {
-    const res = await submitAnswer(state.run_id, state.prompt.slot, text);
+    const res = await submitAnswer(state.run_id, slot, text);
     if (res.keep_going && res.state.prompt) {
-      // Not on the list: shake, clear and keep guessing on the same clock.
-      showToast(`"${text}" isn't on the list · keep guessing`, "bad");
-      const input = $<HTMLInputElement>("answer");
+      // Not on the list: shake, clear, keep guessing on the same clock.
+      sfx.wrong();
+      $("nope").textContent = `✗ ${text}`;
+      const nope = $("nope");
+      nope.classList.remove("show"); void nope.offsetWidth; nope.classList.add("show");
       input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake");
-      resume(res.state.prompt.seconds_left);
+      if (input.value.trim() === text) input.value = "";
+      deadline = Math.min(deadline, performance.now() + res.state.prompt.ms_left);
       return;
     }
-    announce(res, text);
-    render(res.state);
+    hidePrompt();
+    state = res.state;
+    await reveal(res, text);
   } catch (e) {
-    showToast(e instanceof Error ? e.message : "Network hiccup", "bad");
+    $("nope").textContent = e instanceof Error ? e.message : "Network hiccup";
     // Resync with the server (the clock kept running there).
-    try { render(await startRun()); } catch { /* leave the message up */ }
+    try {
+      const s = await startRun();
+      state = s;
+      if (s.finished || !s.prompt) { hidePrompt(); finish(s); }
+      else if (s.prompt.slot !== slot) { hidePrompt(); void begin(s.prompt); }
+    } catch { /* leave the message up */ }
   } finally {
     busy = false;
   }
 }
 
-function announce(res: AnswerResult, typed: string): void {
-  if (res.correct) {
-    const pct = res.share * 100;
-    const said = pct < 1 ? "under 1%" : `${Math.round(pct)}%`;
-    showToast(`+${res.height} blocks · ${res.answer} · ${said} said it`, "good");
+// ---------- Build + result ----------
+
+async function reveal(res: AnswerResult, typed: string): Promise<void> {
+  const p = prompt!;
+  world.setFocus(0.5);
+  if (res.correct && res.answer) {
+    world.setLabel(pretty(res.answer));
+    let level = 0;
+    await world.build(res.height, {
+      onBlock: (k) => { sfx.block(k); hud(world.getHeight()); },
+      onRarity: () => sfx.rarity(++level),
+    });
+    sfx.land();
   } else {
-    showToast(typed ? "Too late · 0 blocks" : "Time's up · 0 blocks", "bad");
+    sfx.timeout();
+    world.nope();
+    await wait(450);
+  }
+  hud(res.state.total_height);
+  await resultCard(p, res, typed);
+  world.settle();
+  $("result").classList.remove("in");
+  await wait(160);
+  $("result").hidden = true;
+  if (res.state.finished) return finish(res.state);
+  try {
+    const s = await startRun();
+    state = s;
+    if (s.finished || !s.prompt) return finish(s);
+    void begin(s.prompt);
+  } catch (e) {
+    $("nope").textContent = e instanceof Error ? e.message : "Network hiccup";
   }
 }
 
-let toastTimer = 0;
-function showToast(text: string, kind: "good" | "bad" | "info"): void {
-  const el = $("toast");
-  el.textContent = text;
-  el.className = `toast ${kind}`;
-  el.hidden = false;
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (el.hidden = true), 1600);
-}
-
-// ---------- Tower ----------
-
-let shownTiles = 0;
-let anim = 0;
-function drawTower(total: number, animate: boolean): void {
-  const tower = $("tower");
-  const px = window.innerWidth < 600 ? 2 : 3;
-  const tiles = Math.ceil(total / BLOCK_UNITS);
-  const first = Math.max(0, tiles - MAX_VISIBLE_TILES);
-  tower.replaceChildren();
-  const who = document.createElement("div");
-  who.className = "tw-builder";
-  tower.append(who);
-  if (tiles > 0) tower.append(tile(tierIndex(total), true, px));
-  for (let i = tiles - 1; i >= first; i--) {
-    const t = tile(tierIndex(i * BLOCK_UNITS), false, px);
-    if (animate && i >= shownTiles) t.classList.add("tw-new");
-    tower.append(t);
+function resultCard(p: PromptView, res: AnswerResult, typed: string): Promise<void> {
+  const r = rarityOf(res.height);
+  const card = $("result");
+  card.style.setProperty("--rarity", res.correct ? r.color : "#ff5a5a");
+  $("r-prompt").textContent = p.text;
+  $("r-badge").setAttribute("style", res.correct ? iconStyle(p.icon, 48) : "");
+  $("r-badge").classList.toggle("x", !res.correct);
+  $("r-rarity").textContent = res.correct ? r.name : "No build";
+  $("r-answer").textContent = res.correct ? pretty(res.answer!) : typed || "Time's up";
+  const bits: string[] = [];
+  if (res.correct) {
+    if (norm(typed) !== norm(res.answer!)) bits.push(`"${typed}" counted as ${pretty(res.answer!)}.`);
+    bits.push(BLURB[r.name]);
+  } else {
+    bits.push(typed ? "That came in too late." : "The clock ran out.");
   }
-  // Everyone starts on a 1x1 platform; the tower rises from it.
-  if (first === 0) tower.append(tile(PLATFORM, false, px));
-  shownTiles = tiles;
-  void builders().then((a) => {
-    const scale = px === 2 ? 0.3 : 0.38;
-    window.clearInterval(anim);
-    if (animate) {
-      let f = 0;
-      anim = window.setInterval(() => {
-        drawBuilder(who, a, builder, f < 6 ? "climb" : "idle", f, scale);
-        if (++f > 6) window.clearInterval(anim);
-      }, 70);
-    } else {
-      drawBuilder(who, a, builder, "idle", 0, scale);
-    }
+  if (res.top_answer && norm(res.top_answer) !== norm(res.answer ?? "")) bits.push(`Most said ${pretty(res.top_answer)}.`);
+  $("r-detail").textContent = bits.join(" ");
+  const pct = res.share * 100;
+  $("r-blocks").innerHTML = res.correct
+    ? `<b>+${res.height} blocks</b> · ${pct < 1 ? "under 1%" : `about ${Math.round(pct)}%`} picked this`
+    : `<b>+0 blocks</b>`;
+  $<HTMLButtonElement>("next").textContent = res.state.finished ? "See today's build" : "Next prompt";
+  card.hidden = false;
+  void card.offsetWidth;
+  card.classList.add("in");
+  $("next").focus({ preventScroll: true });
+  return new Promise((resolve) => {
+    onNext = () => { onNext = null; sfx.click(); resolve(); };
   });
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Answer lists are stored lowercase; show them as names.
+const UPPER = new Set(["ufo", "smg", "ar", "rpg", "nfl", "nba", "dj", "ltm", "mvp", "ii", "iii", "iv", "tnt", "x-4", "kc", "bts", "dc"]);
+const SMALL = new Set(["and", "of", "the", "a", "an", "in", "on", "to", "with"]);
+export function pretty(name: string): string {
+  return name
+    .split(" ")
+    .map((w, i) => {
+      if (UPPER.has(w)) return w.toUpperCase();
+      if (i > 0 && SMALL.has(w)) return w;
+      return w.replace(/(^|[-'(])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+    })
+    .join(" ");
+}
+
+// ---------- HUD ----------
+
+function hud(total: number): void {
+  $("height").textContent = String(total);
+  const mats = $("mats");
+  const counts = TIERS.map((t, i) => {
+    const next = TIERS[i + 1]?.from ?? Infinity;
+    return Math.max(0, Math.min(total, next) - t.from);
+  });
+  mats.replaceChildren(
+    ...counts.flatMap((c, i) => {
+      if (!c) return [];
+      const s = document.createElement("span");
+      s.className = "mat";
+      s.innerHTML = `<i style="background-position:${-i * 18}px -18px"></i>${c}`;
+      return [s];
+    }),
+  );
 }
 
 // ---------- Finish ----------
 
 function finish(s: RunState): void {
-  window.clearInterval(timer);
+  hidePrompt();
+  world.setFocus(0.42);
   $("play").classList.add("done");
   const list = $("results");
   list.replaceChildren(
@@ -188,7 +279,10 @@ function finish(s: RunState): void {
       const ic = document.createElement("span");
       ic.setAttribute("style", iconStyle(r.icon, 20));
       const txt = document.createElement("span");
-      txt.textContent = r.answer ? `${r.answer} (+${r.height})` : "time ran out";
+      const rar = rarityOf(r.height);
+      txt.innerHTML = r.answer
+        ? `${escape(pretty(r.answer))} <b style="color:${rar.color}">+${r.height}</b>`
+        : `<span style="color:#ff8a8a">no build</span>`;
       li.append(ic, txt);
       return li;
     }),
@@ -198,10 +292,56 @@ function finish(s: RunState): void {
   $("finish").hidden = false;
 }
 
+const escape = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export function wireInput(): void {
   $("answer-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const text = $<HTMLInputElement>("answer").value.trim();
     if (text) void send(text);
   });
+  $("next").addEventListener("click", () => onNext?.());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && onNext && !$("result").hidden) { e.preventDefault(); onNext(); }
+  });
 }
+
+// ---------- ?demo=N plays builds without the server (for checking the feel) ----------
+
+export async function demo(heights: number[]): Promise<void> {
+  unlock();
+  $("app").hidden = true;
+  $("play").hidden = false;
+  world.setHeight(0);
+  hud(0);
+  let total = 0;
+  for (const [i, h] of heights.entries()) {
+    const p: PromptView = { slot: i + 1, text: "Name a Fortnite emote", tier: "broad", icon: "music", seconds_left: 25, ms_left: 25000, starts_in_ms: 1200 };
+    prompt = p;
+    await countdown(p.slot, 1200);
+    showPrompt(p);
+    await wait(1200);
+    hidePrompt();
+    total += h;
+    const res: AnswerResult = {
+      correct: h > 0, keep_going: false, answer: h > 0 ? "Take the L" : null, share: Math.pow(2, -h / 5),
+      height: h, top_answer: "Default Dance",
+      state: { run_id: "", day_number: 0, total_height: total, results: [], prompt: null, finished: i === heights.length - 1 },
+    };
+    state = res.state;
+    world.setFocus(0.5);
+    if (h > 0) {
+      world.setLabel("Take the L");
+      let level = 0;
+      await world.build(h, { onBlock: (k) => { sfx.block(k); hud(world.getHeight()); }, onRarity: () => sfx.rarity(++level) });
+      sfx.land();
+    } else { world.nope(); sfx.timeout(); await wait(450); }
+    await resultCard(p, res, h > 0 ? "take the l" : "");
+    world.settle();
+    $("result").classList.remove("in");
+    await wait(160);
+    $("result").hidden = true;
+  }
+}
+
+export { RARITIES };
