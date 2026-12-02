@@ -1,9 +1,9 @@
-// One Google AdSense banner under the start card. It only appears once the
-// publisher and slot IDs are set (VITE_ADSENSE_CLIENT = ca-pub-..., and
-// VITE_ADSENSE_SLOT = the ad unit's number), so nothing empty shows before
-// then. `?adpreview` shows a grey placeholder to check the layout.
+// One Google AdSense banner at the bottom of the start screen. The AdSense
+// script itself is in index.html (Google checks for it there). The banner
+// only appears once the ad unit ID is set (VITE_ADSENSE_SLOT), so nothing
+// empty shows before then. `?adpreview` shows a placeholder for layout checks.
 
-const CLIENT = (import.meta.env.VITE_ADSENSE_CLIENT as string | undefined)?.trim() ?? "";
+const CLIENT = (import.meta.env.VITE_ADSENSE_CLIENT as string | undefined)?.trim() || "ca-pub-7867852228962200";
 const SLOT = (import.meta.env.VITE_ADSENSE_SLOT as string | undefined)?.trim() ?? "";
 
 declare global { interface Window { adsbygoogle?: unknown[] } }
@@ -19,11 +19,6 @@ export function startAds(): void {
     box.querySelector(".ad-fill")!.classList.add("ad-dummy");
     return;
   }
-  const s = document.createElement("script");
-  s.async = true;
-  s.crossOrigin = "anonymous";
-  s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${CLIENT}`;
-  document.head.append(s);
   const ins = document.createElement("ins");
   ins.className = "adsbygoogle";
   ins.style.display = "block";
