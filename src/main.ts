@@ -4,8 +4,10 @@ import { play, wireInput, demo } from "./game";
 import * as world from "./world";
 import { isMuted, setMuted, unlock } from "./sfx";
 import { startAnalytics } from "./analytics";
+import { startAds } from "./ads";
 
 startAnalytics();
+startAds();
 
 world.setBuilder("jonesy");
 world.setHeight(0);
