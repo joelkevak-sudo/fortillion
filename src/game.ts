@@ -9,6 +9,7 @@ import * as world from "./world";
 import { RARITIES, rarityOf, TIERS, tierIndex } from "./world";
 import { iconStyle, builders, drawBuilder } from "./sprites";
 import { itemIcon, itemStyle } from "./itemicon";
+import { track } from "./analytics";
 import { sfx, unlock } from "./sfx";
 
 const CATEGORY: Record<string, string> = {
@@ -46,6 +47,7 @@ export async function play(): Promise<void> {
     world.setHeight(first.total_height);
     hud(first.total_height);
     state = first;
+    track(first.finished ? "return_visit" : "game_start", { day: first.day_number });
     if (first.finished || !first.prompt) return finish(first);
     void begin(first.prompt);
   } catch (e) {
@@ -160,6 +162,7 @@ async function send(text: string): Promise<void> {
 
 async function reveal(res: AnswerResult, typed: string): Promise<void> {
   const p = prompt!;
+  track("prompt_answered", { slot: p.slot, correct: res.correct, floors: res.height, rarity: res.correct ? rarityOf(res.height).name : "none" });
   world.setFocus(0.5);
   if (res.correct && res.answer) {
     world.setLabel(pretty(res.answer));
@@ -269,6 +272,7 @@ function finish(s: RunState): void {
   world.setFocus(0.3);
   world.settle();
   world.setLandmarks(false);
+  track("game_finish", { day: s.day_number, floors: s.total_height, top_pct: s.stats?.top_pct ?? 0 });
   $("play").classList.add("done");
   $("f-day").textContent = `Day ${s.day_number} complete`;
   $("final-height").textContent = String(s.total_height);
@@ -347,6 +351,7 @@ function finish(s: RunState): void {
 
 async function copyResult(btn: HTMLElement, share: boolean): Promise<void> {
   sfx.click();
+  track("share", { method: share && "share" in navigator ? "share" : "copy" });
   try {
     if (share && navigator.share) { await navigator.share({ text: shareText }); return; }
     await navigator.clipboard.writeText(shareText);

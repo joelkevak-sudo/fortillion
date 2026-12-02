@@ -3,6 +3,9 @@ import { fetchToday, type Today } from "./api";
 import { play, wireInput, demo } from "./game";
 import * as world from "./world";
 import { isMuted, setMuted, unlock } from "./sfx";
+import { startAnalytics } from "./analytics";
+
+startAnalytics();
 
 world.setBuilder("jonesy");
 world.setHeight(0);
