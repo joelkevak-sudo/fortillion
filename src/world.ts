@@ -59,13 +59,13 @@ const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
 interface Line { y: number; r: Rarity; crossed: boolean }
 
-let vw = 0, vh = 0, dpr = 1, B = 32;
+let vw = 0, vh = 0, dpr = 1, B = 32, U = 64; // B: text/effects scale, U: one floor of the 90s
 let height = 0;              // blocks in the tower (excluding the platform)
-let who = "blond";
+let who = "jonesy";
 let cam = 0;                 // world y at the focus line
 let focus = 0.6, focusNow = 0.6;
 let builderY = 1, builderVy = 0;
-let anim: "idle" | "climb" | "jump" = "idle";
+let anim: "idle" | "run" | "jump" = "idle";
 let animUntil = 0;
 const placedAt = new Map<number, number>();
 let particles: Particle[] = [];
@@ -85,14 +85,15 @@ function resize(): void {
   vh = window.innerHeight;
   canvas.width = Math.round(vw * dpr);
   canvas.height = Math.round(vh * dpr);
-  B = vh >= 820 && vw >= 900 ? 48 : 32;
+  B = vh >= 820 && vw >= 900 ? 40 : 32;
+  U = B * 2;
 }
 window.addEventListener("resize", resize);
 resize();
 
 const focusY = () => vh * focusNow;
-const sy = (y: number) => focusY() - (y - cam) * B;
-const camFloor = () => (vh * 0.82 - focusY()) / B; // keeps the ground near the bottom
+const sy = (y: number) => focusY() - (y - cam) * U;
+const camFloor = () => (vh * 0.84 - focusY()) / U; // keeps the ground near the bottom
 
 // ---------- Public API ----------
 
@@ -131,7 +132,6 @@ export function build(n: number, hooks: BuildHooks = {}): Promise<void> {
       k += 1;
       height = base + k;
       placedAt.set(height, performance.now());
-      anim = "climb"; animUntil = performance.now() + 200;
       const r = rarityOf(k);
       if (counter) {
         if (r.color !== counter.color && k > 1) {
@@ -184,7 +184,7 @@ function burst(color: string, count: number, power: number): void {
     const a = Math.random() * Math.PI * 2;
     const s = (2 + Math.random() * 4) * power;
     particles.push({
-      x: Math.cos(a) * 0.3, y: builderY + 1 + Math.sin(a) * 0.3,
+      x: builderX(builderY) + Math.cos(a) * 0.2, y: builderY + 0.5 + Math.sin(a) * 0.2,
       vx: Math.cos(a) * s, vy: Math.sin(a) * s + 2,
       life: 0, max: 0.6 + Math.random() * 0.4, color, size: 0.1 + Math.random() * 0.08,
     });
@@ -263,54 +263,86 @@ function drawBackdrop(): void {
   ctx.drawImage(bgImg, (vw - w) / 2, y, w, h);
 }
 
-function tileAt(col: number, cap: boolean, x: number, y: number, size = B): void {
+function tileAt(col: number, row: number, x: number, y: number, size: number, flip = false): void {
   if (!tilesImg.complete) return;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(tilesImg, col * 16, cap ? 0 : 16, 16, 16, x, y, size, size);
+  if (!flip) return ctx.drawImage(tilesImg, col * 16, row * 16, 16, 16, x, y, size, size);
+  ctx.save();
+  ctx.translate(x + size, y);
+  ctx.scale(-1, 1);
+  ctx.drawImage(tilesImg, col * 16, row * 16, 16, 16, 0, 0, size, size);
+  ctx.restore();
+}
+
+/** Ramps rise left-to-right on odd floors and right-to-left on even ones: 90s. */
+const dir = (row: number) => (row % 2 ? 1 : -1);
+
+/** Builder's x (in floors, from the tower's centre) for a given height: it runs
+ * up each ramp and turns at the top, so x zigzags as it climbs. */
+function builderX(y: number): number {
+  const r = Math.floor(y);
+  return dir(r) * (y - r - 0.5) * 0.8;
 }
 
 function drawTower(cx: number, now: number): void {
-  const x = cx - B / 2;
-  // Platform (row 0) and a soft shadow under it.
+  const x = cx - U / 2;
+  // Starting platform (row 0) with a soft shadow.
   const py = sy(1);
-  if (py < vh + B) {
+  if (py < vh + U) {
     ctx.fillStyle = "rgba(0,0,0,0.25)";
-    ctx.fillRect(x - 4, py + B, B + 8, 4);
-    tileAt(PLATFORM, false, x, py);
+    ctx.fillRect(x - 4, py + U, U + 8, 5);
+    tileAt(PLATFORM, 1, x, py, U);
   }
-  const lo = Math.max(1, Math.floor(cam - (vh - focusY()) / B) - 1);
-  const hi = Math.min(height, Math.ceil(cam + focusY() / B) + 1);
+  const lo = Math.max(1, Math.floor(cam - (vh - focusY()) / U) - 1);
+  const hi = Math.min(height, Math.ceil(cam + focusY() / U) + 1);
   for (let r = lo; r <= hi; r++) {
     let y = sy(r + 1);
-    let s = B;
+    let s = U;
     const t0 = placedAt.get(r);
     if (t0 !== undefined) {
-      const t = Math.min(1, (now - t0) / 140);
+      const t = Math.min(1, (now - t0) / 150);
       if (t >= 1) placedAt.delete(r);
       const e = 1 - Math.pow(1 - t, 3);
-      y -= (1 - e) * B * 0.7;
-      s = B * (1.18 - 0.18 * e);
+      y -= (1 - e) * U * 0.35;
+      s = U * (1.12 - 0.12 * e);
+      ctx.globalAlpha = 0.4 + 0.6 * e;
     }
-    tileAt(tierIndex(r - 1), r === height, cx - s / 2, y - (s - B), s);
+    const col = tierIndex(r - 1);
+    tileAt(col, 3, cx - s / 2, y - (s - U), s);
+    tileAt(col, 2, cx - s / 2, y - (s - U), s, dir(r) < 0);
+    ctx.globalAlpha = 1;
   }
 }
 
 function drawBuilder(cx: number, now: number): void {
   if (!atlas || !sheetImg.complete) return;
-  const frames = atlas.characters[who]?.[anim] ?? atlas.characters[who]?.idle;
+  const moving = builderY < height + 1 - 0.02;
+  const a = moving ? "run" : anim;
+  const frames = atlas.characters[who]?.[a] ?? atlas.characters[who]?.idle;
   if (!frames) return;
-  const fps = anim === "idle" ? 4 : 14;
+  const fps = a === "idle" ? 4 : 16;
   const [fx, fy] = frames[Math.floor((now / 1000) * fps) % frames.length];
-  const h = B * 2.15;
+  const h = U * 0.95;
   const w = h * (atlas.cell.w / atlas.cell.h);
-  let ox = 0;
+  let ox = builderX(builderY) * U;
   if (nopeAt > 0) {
     const t = (now - nopeAt) / 600;
-    if (t < 1) ox = Math.sin(t * Math.PI * 6) * 5 * (1 - t);
+    if (t < 1) ox += Math.sin(t * Math.PI * 6) * 5 * (1 - t);
     else nopeAt = -1;
   }
+  const facing = moving ? dir(Math.floor(builderY)) : height > 0 ? dir(height) : 1;
+  const left = cx + ox - w / 2;
+  const top = sy(builderY) - h;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(sheetImg, fx, fy, atlas.cell.w, atlas.cell.h, cx - w / 2 + ox, sy(builderY) - h, w, h);
+  if (facing > 0) {
+    ctx.drawImage(sheetImg, fx, fy, atlas.cell.w, atlas.cell.h, left, top, w, h);
+  } else {
+    ctx.save();
+    ctx.translate(left + w, top);
+    ctx.scale(-1, 1);
+    ctx.drawImage(sheetImg, fx, fy, atlas.cell.w, atlas.cell.h, 0, 0, w, h);
+    ctx.restore();
+  }
 }
 
 function drawParticles(cx: number): void {
@@ -319,7 +351,7 @@ function drawParticles(cx: number): void {
     ctx.globalAlpha = Math.max(0, a);
     ctx.fillStyle = p.color;
     const s = Math.max(2, Math.round(p.size * B));
-    ctx.fillRect(Math.round(cx + p.x * B - s / 2), Math.round(sy(p.y) - s / 2), s, s);
+    ctx.fillRect(Math.round(cx + p.x * U - s / 2), Math.round(sy(p.y) - s / 2), s, s);
   }
   ctx.globalAlpha = 1;
 }
@@ -339,7 +371,7 @@ function drawCounter(cx: number): void {
   if (!counter || counterAlpha < 0.02) return;
   ctx.globalAlpha = counterAlpha;
   const size = Math.round(B * (0.95 + counter.bump * 0.6));
-  pixelText(`+${counter.value}`, cx - B * 1.1, sy(builderY) - B * 1.0, size, counter.color, "right");
+  pixelText(`+${counter.value}`, cx - U * 0.8, sy(builderY) - U * 0.55, size, counter.color, "right");
   ctx.globalAlpha = 1;
 }
 
@@ -351,8 +383,8 @@ function drawLabel(cx: number): void {
   ctx.font = `${Math.round(B * 0.72)}px "VT323", ui-monospace, monospace`;
   const w = ctx.measureText(text).width + 16;
   const h = Math.round(B * 0.8);
-  const x = cx + B * 0.95;
-  const y = sy(builderY) - B * 1.0 - h / 2;
+  const x = cx + U * 0.8;
+  const y = sy(builderY) - U * 0.55 - h / 2;
   ctx.fillStyle = "rgba(13,7,24,0.85)";
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = "#f4f0ff";
@@ -394,13 +426,14 @@ function drawRuler(now: number): void {
   ctx.font = `${Math.round(B * 0.55)}px "VT323", ui-monospace, monospace`;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  const lo = Math.floor(cam - (vh - focusY()) / B) - 1;
-  const hi = Math.ceil(cam + focusY() / B) + 1;
-  for (let v = Math.max(0, Math.ceil(lo / 5) * 5); v <= hi; v += 5) {
+  const lo = Math.floor(cam - (vh - focusY()) / U) - 1;
+  const hi = Math.ceil(cam + focusY() / U) + 1;
+  for (let v = Math.max(0, lo); v <= hi; v++) {
     const y = Math.round(sy(v + 1));
+    const big = v % 5 === 0;
     ctx.fillStyle = "rgba(13,7,24,0.55)";
-    ctx.fillRect(x - (v % 10 ? 6 : 12), y - 1, v % 10 ? 6 : 12, 2);
-    if (v % 10 === 0) {
+    ctx.fillRect(x - (big ? 12 : 6), y - 1, big ? 12 : 6, 2);
+    if (big) {
       ctx.fillStyle = "rgba(244,240,255,0.85)";
       ctx.fillText(String(v), x - 16, y);
     }
@@ -420,11 +453,11 @@ function drawLandmarks(): void {
   ctx.font = `${Math.round(B * 0.6)}px "VT323", ui-monospace, monospace`;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  // Keep clear of the tower and the "+N" counter beside it.
-  const maxW = vw / 2 - B * 3.4 - 12;
+  // The tower is drawn over these, so long names can run behind it.
+  const maxW = vw - 60;
   for (const [h, text] of LANDMARKS) {
     const y = Math.round(sy(h + 1));
-    if (y < -20 || y > vh + 20) continue;
+    if (y < 76 || y > vh + 20) continue; // stay clear of the HUD in the corner
     let t = `${h}  ${text}`;
     while (t.length > 4 && ctx.measureText(t).width + 14 > maxW) t = t.slice(0, -2).trimEnd() + "…";
     const w = ctx.measureText(t).width + 14;

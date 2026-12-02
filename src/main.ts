@@ -1,11 +1,10 @@
 import "./style.css";
 import { fetchToday, type Today } from "./api";
-import { play, wireInput, chooseBuilder, chosenBuilder, demo } from "./game";
-import { builders, drawBuilder } from "./sprites";
+import { play, wireInput, demo } from "./game";
 import * as world from "./world";
 import { isMuted, setMuted, unlock } from "./sfx";
 
-world.setBuilder(chosenBuilder());
+world.setBuilder("jonesy");
 world.setHeight(0);
 world.setFocus(0.72);
 
@@ -53,28 +52,3 @@ fetchToday()
 
 wireInput();
 startBtn.addEventListener("click", () => void play());
-
-// Builder picker: one idle frame per character from the sprite sheet.
-const picker = document.getElementById("picker") as HTMLDivElement;
-void builders().then((atlas) => {
-  const names = Object.keys(atlas.characters);
-  const render = () => {
-    const current = chosenBuilder();
-    picker.replaceChildren(
-      ...names.map((name) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "pick";
-        b.setAttribute("role", "radio");
-        b.setAttribute("aria-checked", String(name === current));
-        b.setAttribute("aria-label", name);
-        const fig = document.createElement("span");
-        drawBuilder(fig, atlas, name, "idle", 0, 0.3);
-        b.append(fig);
-        b.addEventListener("click", () => { chooseBuilder(name); render(); });
-        return b;
-      }),
-    );
-  };
-  render();
-});

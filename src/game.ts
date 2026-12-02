@@ -34,14 +34,6 @@ let busy = false;
 let lastTick = 99;
 let onNext: (() => void) | null = null;
 
-export function chosenBuilder(): string {
-  try { return localStorage.getItem("fortillion.builder") ?? "blond"; } catch { return "blond"; }
-}
-export function chooseBuilder(name: string): void {
-  world.setBuilder(name);
-  try { localStorage.setItem("fortillion.builder", name); } catch { /* fine */ }
-}
-
 export async function play(): Promise<void> {
   unlock();
   sfx.click();
@@ -218,8 +210,8 @@ function resultCard(p: PromptView, res: AnswerResult, typed: string): Promise<vo
   $("r-detail").textContent = bits.join(" ");
   const pct = res.share * 100;
   $("r-blocks").innerHTML = res.correct
-    ? `<b>+${res.height} blocks</b> · ${pct < 1 ? "under 1%" : `about ${Math.round(pct)}%`} picked this`
-    : `<b>+0 blocks</b>`;
+    ? `<b>+${res.height} floors</b> · ${pct < 1 ? "under 1%" : `about ${Math.round(pct)}%`} picked this`
+    : `<b>+0 floors</b>`;
   $<HTMLButtonElement>("next").textContent = res.state.finished ? "See today's build" : "Next prompt";
   card.hidden = false;
   void card.offsetWidth;

@@ -80,11 +80,6 @@ html, body {
 
 .icon { width: 24px; height: 24px; background: url("/sprites/icons.png") 0 0 / 192px 24px no-repeat; image-rendering: pixelated; flex: none; }
 
-.picker { display: flex; justify-content: center; gap: 10px; margin: 0 0 14px; }
-.pick { padding: 6px; background: var(--night); border: 3px solid var(--panel-edge); cursor: pointer; display: grid; place-items: end center; height: 84px; width: 64px; transition: transform 0.15s var(--spring), border-color 0.15s; }
-.pick:hover { transform: translateY(-3px); }
-.pick[aria-checked="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px #6b4b00; }
-.pick span { display: block; }
 
 .icon-btn { font-size: 20px; line-height: 1; width: 40px; height: 40px; display: grid; place-items: center; background: rgba(13, 7, 24, 0.75); border: 3px solid var(--panel-edge); color: var(--ink); cursor: pointer; }
 .mute { position: fixed; z-index: 5; top: max(10px, env(safe-area-inset-top)); right: 12px; }
@@ -96,7 +91,7 @@ html, body {
 .hud-h b { font-family: "Pixelify Sans", monospace; color: var(--gold); font-size: 24px; }
 .mats { display: flex; gap: 8px; font-size: 20px; }
 .mat { display: inline-flex; align-items: center; gap: 3px; }
-.mat i { width: 18px; height: 18px; background: url("/sprites/tiles.png") 0 0 / 108px 36px no-repeat; image-rendering: pixelated; }
+.mat i { width: 18px; height: 18px; background: url("/sprites/tiles.png") 0 0 / 108px 72px no-repeat; image-rendering: pixelated; }
 
 .prompt-card {
   position: absolute;

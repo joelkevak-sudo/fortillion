@@ -202,9 +202,40 @@ tiers = [
     ("storm", storm_block(), cap_storm_eye()),
 ]
 
-sheet = Image.new("RGBA", (T*(len(tiers)+1), T*2), (0,0,0,0))
+def shade(c, k):
+    return (int(c[0]*k), int(c[1]*k), int(c[2]*k), c[3])
+
+def ramp(blk):
+    """A ramp rising left to right ("/"), cut from the material's own texture.
+    The game mirrors it on alternate floors so the tower climbs in 90s."""
+    im = tile(); px = im.load(); src = blk.load()
+    for y in range(T):
+        for x in range(T):
+            d = x + y - (T - 1)          # 0 on the diagonal from bottom-left to top-right
+            if abs(d) <= 3:
+                c = src[min(max(x,2),T-3), min(max(y,2),T-3)]
+                if (x - y) % 4 == 0 and abs(d) <= 2: c = shade(c, 0.72)   # treads
+                if d == -3: c = tuple(min(255, int(v*1.25)) for v in c[:3]) + (255,)
+                px[x,y] = c
+            elif abs(d) == 4:
+                px[x,y] = INK
+    return im
+
+def back_wall(blk):
+    """The wall behind each floor: the material, darkened, with a floor edge."""
+    im = blk.copy(); px = im.load()
+    for y in range(T):
+        for x in range(T):
+            c = px[x,y]
+            if c != INK: px[x,y] = (int(c[0]*0.5+13*0.5*0.4), int(c[1]*0.5), int(c[2]*0.5+24*0.2), 255)
+    for x in range(T): px[x,T-1] = INK
+    return im
+
+sheet = Image.new("RGBA", (T*(len(tiers)+1), T*4), (0,0,0,0))
 for i,(name,blk,cap) in enumerate(tiers):
     sheet.paste(blk, (i*T, T)); sheet.alpha_composite(cap, (i*T, 0))
-sheet.paste(platform(), (len(tiers)*T, T))  # column 5, bottom row
+    sheet.alpha_composite(ramp(blk), (i*T, 2*T))      # row 2: ramps
+    sheet.paste(back_wall(blk), (i*T, 3*T))           # row 3: back walls
+sheet.paste(platform(), (len(tiers)*T, T))  # column 5, row 1
 sheet.save(os.path.join(OUT, "tiles.png"))
 print("wrote", os.path.join(OUT, "tiles.png"), sheet.size)
