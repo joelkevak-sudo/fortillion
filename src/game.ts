@@ -8,6 +8,7 @@ import { startRun, submitAnswer, type RunState, type PromptView, type AnswerResu
 import * as world from "./world";
 import { RARITIES, rarityOf, TIERS, tierIndex } from "./world";
 import { iconStyle, builders, drawBuilder } from "./sprites";
+import { itemIcon, itemStyle } from "./itemicon";
 import { sfx, unlock } from "./sfx";
 
 const CATEGORY: Record<string, string> = {
@@ -195,7 +196,7 @@ function resultCard(p: PromptView, res: AnswerResult, typed: string): Promise<vo
   const card = $("result");
   card.style.setProperty("--rarity", res.correct ? r.color : "#ff5a5a");
   $("r-prompt").textContent = p.text;
-  $("r-badge").setAttribute("style", res.correct ? iconStyle(p.icon, 48) : "");
+  $("r-icon").setAttribute("style", res.correct ? itemStyle(itemIcon(res.answer!, p.text), 64) : "");
   $("r-badge").classList.toggle("x", !res.correct);
   $("r-rarity").textContent = res.correct ? r.name : "No build";
   $("r-answer").textContent = res.correct ? pretty(res.answer!) : typed || "Time's up";
@@ -321,7 +322,7 @@ function finish(s: RunState): void {
       fill.style.transitionDelay = `${300 + i * 70}ms`;
       const top = document.createElement("span");
       top.className = r.answer ? "cap" : "cap x";
-      if (r.answer) top.setAttribute("style", iconStyle(r.icon, 20));
+      if (r.answer) top.setAttribute("style", itemStyle(itemIcon(r.answer, r.prompt), 28));
       fill.append(top);
       track.append(fill);
       const lab = document.createElement("span");

@@ -224,8 +224,14 @@ html, body {
 .r-card > * { position: relative; z-index: 1; }
 .result .btn { margin-top: 10px; }
 .r-prompt { margin: 0; font-size: 17px; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
-.r-badge { width: 48px; height: 48px; margin: 8px auto 2px; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35)); }
-.r-badge.x { border: 5px solid #fff; border-radius: 50%; position: relative; background: none !important; }
+.r-badge { position: relative; width: 88px; height: 88px; margin: 10px auto 6px; border-radius: 6px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rarity) 70%, #fff) 0%, var(--rarity) 45%, color-mix(in srgb, var(--rarity) 55%, #000) 100%);
+  border: 3px solid rgba(255, 255, 255, 0.85); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), inset 0 -10px 0 rgba(0, 0, 0, 0.18), inset 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.r-badge i { display: block; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35)); }
+.result.in .r-badge { animation: slot-pop 0.45s var(--spring) both; }
+@keyframes slot-pop { from { transform: scale(0.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.r-badge.x { width: 48px; height: 48px; border: 5px solid #fff; border-radius: 50%; background: none; box-shadow: none; }
+.r-badge.x i { display: none; }
 .r-badge.x::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 44px; background: #fff; transform: translate(-50%, -50%) rotate(45deg); }
 .r-rarity { margin: 0; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 .result.in .r-rarity { animation: pop 0.5s var(--spring) 0.05s both; }
