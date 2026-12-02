@@ -64,6 +64,9 @@ let who = "jonesy";
 let cam = 0;                 // world y at the focus line
 let focus = 0.6, focusNow = 0.6;
 let builderY = 1, builderVy = 0;
+// Builder's drawn x (in U from the centre): follows the ramps while building,
+// then walks back to the middle of the top floor.
+let bx = 0, bxFacing = 1;
 let anim: "idle" | "run" | "jump" = "idle";
 let animUntil = 0;
 const placedAt = new Map<number, number>();
@@ -102,6 +105,7 @@ export function setBuilder(name: string): void { who = name; }
 export function setHeight(h: number): void {
   height = h;
   builderY = h + 1;
+  bx = 0;
   cam = Math.max(camFloor(), builderY);
 }
 
@@ -187,7 +191,7 @@ function burst(color: string, count: number, power: number): void {
     const a = Math.random() * Math.PI * 2;
     const s = (2 + Math.random() * 4) * power;
     particles.push({
-      x: builderX(builderY) + Math.cos(a) * 0.2, y: builderY + 0.5 + Math.sin(a) * 0.2,
+      x: bx + Math.cos(a) * 0.2, y: builderY + 0.5 + Math.sin(a) * 0.2,
       vx: Math.cos(a) * s, vy: Math.sin(a) * s + 2,
       life: 0, max: 0.6 + Math.random() * 0.4, color, size: 0.1 + Math.random() * 0.08,
     });
@@ -218,6 +222,13 @@ function update(dt: number, now: number): void {
     if (builderY <= top) { builderY = top; builderVy = 0; }
   }
   if (now > animUntil) anim = "idle";
+  const climbing = builderY < top - 0.02;
+  const bxTarget = climbing ? builderX(builderY) : 0;
+  const step = (climbing ? 10 : 3.2) * dt;
+  const gap = bxTarget - bx;
+  if (Math.abs(gap) <= step) bx = bxTarget;
+  else { bx += Math.sign(gap) * step; if (!climbing) bxFacing = Math.sign(gap); }
+  if (climbing) bxFacing = dir(Math.floor(builderY));
   const target = Math.max(camFloor(), Math.min(builderY, height + 1));
   cam += (target - cam) * ease(reduced ? 30 : 7);
   linesAlpha += (linesTarget - linesAlpha) * ease(8);
@@ -321,7 +332,7 @@ function drawTower(cx: number, now: number): void {
 
 function drawBuilder(cx: number, now: number): void {
   if (!atlas || !sheetImg.complete) return;
-  const moving = builderY < height + 1 - 0.02;
+  const moving = builderY < height + 1 - 0.02 || Math.abs(bx) > 0.01;
   const a = moving ? "run" : anim;
   const frames = atlas.characters[who]?.[a] ?? atlas.characters[who]?.idle;
   if (!frames) return;
@@ -329,13 +340,13 @@ function drawBuilder(cx: number, now: number): void {
   const [fx, fy] = frames[Math.floor((now / 1000) * fps) % frames.length];
   const h = U * 1.6; // Jonesy stands about 1.3 floors tall (the sheet has headroom above him)
   const w = h * (atlas.cell.w / atlas.cell.h);
-  let ox = builderX(builderY) * U;
+  let ox = bx * U;
   if (nopeAt > 0) {
     const t = (now - nopeAt) / 600;
     if (t < 1) ox += Math.sin(t * Math.PI * 6) * 5 * (1 - t);
     else nopeAt = -1;
   }
-  const facing = moving ? dir(Math.floor(builderY)) : height > 0 ? dir(height) : 1;
+  const facing = bxFacing;
   const left = cx + ox - w / 2;
   const top = sy(builderY) - h;
   ctx.imageSmoothingEnabled = true;
