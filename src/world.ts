@@ -3,7 +3,7 @@
 // top, the height ruler and landmarks, rarity lines while building, the live
 // "+N" counter and particles. Everything eases, so the camera glides.
 
-import { TIERS, tierIndex, PLATFORM, builders, type BuilderAtlas } from "./sprites";
+import { TIERS, tierIndex, builders, type BuilderAtlas } from "./sprites";
 
 export const RARITIES = [
   { name: "Common", from: 1, color: "#c9c9c9" },
@@ -23,7 +23,6 @@ export function rarityOf(height: number): Rarity {
 
 const MATERIAL = ["#c8873f", "#c0563e", "#a9b3bf", "#9be2ff", "#c37bff"];
 const LANDMARKS: [number, string][] = [
-  [0, "ground level"],
   [15, "tree line"],
   [30, "brick from here up"],
   [45, "glider height"],
@@ -46,7 +45,7 @@ const SKY_TOP = 200; // tower height that shows the very top of the image
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
 const load = (src: string) => Object.assign(new Image(), { src, decoding: "async" as const });
-const tilesImg = load("/sprites/tiles.png");
+const buildImg = load("/sprites/build90.png"); // 2-wide ramps/walls + 3-wide platform
 const sheetImg = load("/sprites/builders.png");
 const bgImg = load(
   window.innerWidth * (window.devicePixelRatio || 1) > 1700 ? "/backdrop-climb-3072.jpg" : "/backdrop-climb.jpg",
@@ -157,6 +156,10 @@ export function build(n: number, hooks: BuildHooks = {}): Promise<void> {
 export function nope(): void { nopeAt = performance.now(); }
 
 /** Fades out the rarity lines, counter and label (after the result card). */
+let showLandmarks = true;
+/** Hide the height landmarks (behind the end screen). */
+export function setLandmarks(on: boolean): void { showLandmarks = on; }
+
 export function settle(): void {
   linesTarget = 0;
   counter && (counter.bump = 0);
@@ -171,7 +174,7 @@ function chips(row: number): void {
   for (let i = 0; i < 7; i++) {
     const side = Math.random() < 0.5 ? -1 : 1;
     particles.push({
-      x: side * (0.4 + Math.random() * 0.2), y: row + Math.random() * 0.8,
+      x: side * (0.9 + Math.random() * 0.2), y: row + Math.random() * 0.8,
       vx: side * (1.5 + Math.random() * 3), vy: 2 + Math.random() * 4,
       life: 0, max: 0.45 + Math.random() * 0.3, color, size: 0.09 + Math.random() * 0.07,
     });
@@ -235,7 +238,7 @@ function draw(now: number): void {
   drawBackdrop();
   const cx = Math.round(vw / 2);
   drawRuler(now);
-  drawLandmarks();
+  if (showLandmarks) drawLandmarks();
   drawLines(cx);
   drawTower(cx, now);
   drawBuilder(cx, now);
@@ -263,36 +266,36 @@ function drawBackdrop(): void {
   ctx.drawImage(bgImg, (vw - w) / 2, y, w, h);
 }
 
-function tileAt(col: number, row: number, x: number, y: number, size: number, flip = false): void {
-  if (!tilesImg.complete) return;
-  ctx.imageSmoothingEnabled = false;
-  if (!flip) return ctx.drawImage(tilesImg, col * 16, row * 16, 16, 16, x, y, size, size);
-  ctx.save();
-  ctx.translate(x + size, y);
-  ctx.scale(-1, 1);
-  ctx.drawImage(tilesImg, col * 16, row * 16, 16, 16, 0, 0, size, size);
-  ctx.restore();
-}
-
 /** Ramps rise left-to-right on odd floors and right-to-left on even ones: 90s. */
 const dir = (row: number) => (row % 2 ? 1 : -1);
+const CELL_W = 2; // a floor is 2 wide and 1 tall (in U)
 
 /** Builder's x (in floors, from the tower's centre) for a given height: it runs
  * up each ramp and turns at the top, so x zigzags as it climbs. */
 function builderX(y: number): number {
   if (height === 0) return 0; // centred on the starting platform
   const r = Math.floor(y);
-  return dir(r) * (y - r - 0.5) * 0.8;
+  return dir(r) * (y - r - 0.5) * (CELL_W - 0.5);
+}
+
+function piece(sx: number, sy0: number, sw: number, x: number, y: number, w: number, h: number, flip = false): void {
+  if (!buildImg.complete) return;
+  ctx.imageSmoothingEnabled = false;
+  if (!flip) return ctx.drawImage(buildImg, sx, sy0, sw, 16, x, y, w, h);
+  ctx.save();
+  ctx.translate(x + w, y);
+  ctx.scale(-1, 1);
+  ctx.drawImage(buildImg, sx, sy0, sw, 16, 0, 0, w, h);
+  ctx.restore();
 }
 
 function drawTower(cx: number, now: number): void {
-  const x = cx - U / 2;
-  // Starting platform (row 0) with a soft shadow.
+  // Starting platform (row 0), 3 wide, with a soft shadow.
   const py = sy(1);
   if (py < vh + U) {
     ctx.fillStyle = "rgba(0,0,0,0.25)";
-    ctx.fillRect(x - 4, py + U, U + 8, 5);
-    tileAt(PLATFORM, 1, x, py, U);
+    ctx.fillRect(cx - U * 1.5 - 4, py + U, U * 3 + 8, 5);
+    piece(0, 32, 48, cx - U * 1.5, py, U * 3, U);
   }
   const lo = Math.max(1, Math.floor(cam - (vh - focusY()) / U) - 1);
   const hi = Math.min(height, Math.ceil(cam + focusY() / U) + 1);
@@ -309,8 +312,9 @@ function drawTower(cx: number, now: number): void {
       ctx.globalAlpha = 0.4 + 0.6 * e;
     }
     const col = tierIndex(r - 1);
-    tileAt(col, 3, cx - s / 2, y - (s - U), s);
-    tileAt(col, 2, cx - s / 2, y - (s - U), s, dir(r) < 0);
+    const w = s * CELL_W;
+    piece(col * 32, 16, 32, cx - w / 2, y - (s - U), w, s);
+    piece(col * 32, 0, 32, cx - w / 2, y - (s - U), w, s, dir(r) < 0);
     ctx.globalAlpha = 1;
   }
 }
@@ -358,12 +362,17 @@ function drawParticles(cx: number): void {
 }
 
 function pixelText(text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign): void {
-  ctx.font = `700 ${size}px "Pixelify Sans", ui-monospace, monospace`;
+  ctx.font = `italic ${size}px "Anton", Impact, sans-serif`;
   ctx.textAlign = align;
   ctx.textBaseline = "middle";
-  const o = Math.max(2, Math.round(size / 12));
-  ctx.fillStyle = "#0d0718";
-  ctx.fillText(text, x + o, y + o);
+  // Fortnite-style damage number: bold, outlined, slight drop shadow.
+  const o = Math.max(2, Math.round(size / 14));
+  ctx.lineJoin = "round";
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillText(text, x + o, y + o * 1.5);
+  ctx.lineWidth = Math.max(3, size / 7);
+  ctx.strokeStyle = "#0a1230";
+  ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
 }
@@ -372,7 +381,7 @@ function drawCounter(cx: number): void {
   if (!counter || counterAlpha < 0.02) return;
   ctx.globalAlpha = counterAlpha;
   const size = Math.round(B * (0.95 + counter.bump * 0.6));
-  pixelText(`+${counter.value}`, cx - U * 0.95, sy(builderY) - U * 0.95, size, counter.color, "right");
+  pixelText(`+${counter.value}`, cx - U * 1.2, sy(builderY) - U * 0.95, size, counter.color, "right");
   ctx.globalAlpha = 1;
 }
 
@@ -381,12 +390,12 @@ function drawLabel(cx: number): void {
   const text = label ?? lastLabel;
   if (label) lastLabel = label;
   ctx.globalAlpha = labelAlpha;
-  ctx.font = `${Math.round(B * 0.72)}px "VT323", ui-monospace, monospace`;
+  ctx.font = `700 ${Math.round(B * 0.72)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
   const w = ctx.measureText(text).width + 16;
   const h = Math.round(B * 0.8);
-  const x = cx + U * 0.95;
+  const x = Math.min(cx + U * 1.2, vw - w - 40);
   const y = sy(builderY) - U * 0.95 - h / 2;
-  ctx.fillStyle = "rgba(13,7,24,0.85)";
+  ctx.fillStyle = "rgba(7,26,61,0.88)";
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = "#f4f0ff";
   ctx.textAlign = "left";
@@ -411,20 +420,21 @@ function drawLines(cx: number): void {
     ctx.lineTo(cx + half, y);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = `${Math.round(B * 0.62)}px "VT323", ui-monospace, monospace`;
+    if (y < 70) continue; // the label would sit under the mute button
+    ctx.font = `700 ${Math.round(B * 0.62)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
     ctx.fillStyle = "#0d0718";
-    ctx.fillText(`${l.r.name} ${l.r.from}+`, cx + half + 2, y - 2);
+    ctx.fillText(`${l.r.name.toUpperCase()} ${l.r.from}+`, cx + half + 2, y - 2);
     ctx.fillStyle = l.r.color;
-    ctx.fillText(`${l.r.name} ${l.r.from}+`, cx + half, y - 4);
+    ctx.fillText(`${l.r.name.toUpperCase()} ${l.r.from}+`, cx + half, y - 4);
   }
   ctx.globalAlpha = 1;
 }
 
 function drawRuler(now: number): void {
   const x = vw - 6;
-  ctx.font = `${Math.round(B * 0.55)}px "VT323", ui-monospace, monospace`;
+  ctx.font = `700 ${Math.round(B * 0.55)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   const lo = Math.floor(cam - (vh - focusY()) / U) - 1;
@@ -451,7 +461,7 @@ function drawRuler(now: number): void {
 }
 
 function drawLandmarks(): void {
-  ctx.font = `${Math.round(B * 0.6)}px "VT323", ui-monospace, monospace`;
+  ctx.font = `700 ${Math.round(B * 0.6)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   // The tower is drawn over these, so long names can run behind it.
@@ -463,9 +473,9 @@ function drawLandmarks(): void {
     while (t.length > 4 && ctx.measureText(t).width + 14 > maxW) t = t.slice(0, -2).trimEnd() + "…";
     const w = ctx.measureText(t).width + 14;
     const hh = Math.round(B * 0.72);
-    ctx.fillStyle = "rgba(13,7,24,0.78)";
+    ctx.fillStyle = "rgba(7,26,61,0.8)";
     ctx.fillRect(12, y - hh / 2, w, hh);
-    ctx.strokeStyle = "#4b2d86";
+    ctx.strokeStyle = "#ffe23b";
     ctx.lineWidth = 2;
     ctx.strokeRect(12, y - hh / 2, w, hh);
     ctx.fillStyle = "#e9e2ff";

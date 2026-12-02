@@ -239,3 +239,56 @@ for i,(name,blk,cap) in enumerate(tiers):
 sheet.paste(platform(), (len(tiers)*T, T))  # column 5, row 1
 sheet.save(os.path.join(OUT, "tiles.png"))
 print("wrote", os.path.join(OUT, "tiles.png"), sheet.size)
+
+# ---- Wide 90s pieces (2 tiles wide, 1 tall) and a 3-wide starting platform ----
+W2 = 2 * T
+
+def ramp_wide(blk):
+    """Ramp across a 2-wide floor, rising left to right; mirrored in-game on alternate floors."""
+    im = Image.new("RGBA", (W2, T), (0,0,0,0)); px = im.load(); src = blk.load()
+    for y in range(T):
+        for x in range(W2):
+            line = (T - 1) - x * (T - 1) / (W2 - 1)
+            d = y - line
+            if abs(d) <= 2.6:
+                c = src[min(max(x % T, 2), T-3), min(max(y, 2), T-3)]
+                if x % 4 == 0 and abs(d) <= 1.8: c = shade(c, 0.72)
+                if d < -1.6: c = tuple(min(255, int(v*1.25)) for v in c[:3]) + (255,)
+                px[x,y] = c
+            elif abs(d) <= 3.6:
+                px[x,y] = INK
+    return im
+
+def wall_wide(blk):
+    im = Image.new("RGBA", (W2, T), (0,0,0,0))
+    w = back_wall(blk)
+    im.paste(w, (0,0)); im.paste(w, (T,0))
+    return im
+
+def platform_wide(n=3):
+    im = Image.new("RGBA", (T*n, T), (0,0,0,0)); px = im.load()
+    dirt, dirt_d, dirt_l = hexc("8a5a34"), hexc("5a3a22"), hexc("a8734a")
+    grass, grass_l, grass_d = hexc("4fbf5a"), hexc("7fe07a"), hexc("2f7d3a")
+    Wd = T*n
+    for y in range(T):
+        for x in range(Wd): px[x,y] = dirt
+    rnd = random.Random(11)
+    for _ in range(14*n):
+        x, y = rnd.randint(1,Wd-2), rnd.randint(6,14)
+        px[x,y] = rnd.choice([dirt_d, dirt_l])
+    for y in range(1,5):
+        for x in range(1,Wd-1): px[x,y] = grass
+    for x in range(1,Wd-1): px[x,1] = grass_l
+    for x in range(1,Wd-1,2): px[x,5] = grass_d
+    for x in range(2,Wd-1,3): px[x,6] = grass_d
+    for x in range(Wd): px[x,0] = INK; px[x,T-1] = INK
+    for y in range(T): px[0,y] = INK; px[Wd-1,y] = INK
+    return im
+
+wide = Image.new("RGBA", (W2*len(tiers), T*3), (0,0,0,0))
+for i,(name,blk,cap) in enumerate(tiers):
+    wide.alpha_composite(ramp_wide(blk), (i*W2, 0))   # row 0: ramps
+    wide.paste(wall_wide(blk), (i*W2, T))              # row 1: walls
+wide.paste(platform_wide(3), (0, 2*T))                 # row 2: 3-wide platform
+wide.save(os.path.join(OUT, "build90.png"))
+print("wrote", os.path.join(OUT, "build90.png"), wide.size)

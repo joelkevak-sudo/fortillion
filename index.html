@@ -7,7 +7,7 @@
     <title>Fortillion</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=VT323&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet" />
     <link rel="preload" href="/sprites/builders.png" as="image" />
     <link rel="preload" href="/sprites/tiles.png" as="image" />
   </head>
@@ -56,12 +56,14 @@
       </form>
 
       <section id="result" class="result" hidden aria-live="polite">
+        <div class="r-card">
         <p id="r-prompt" class="r-prompt"></p>
         <div id="r-badge" class="r-badge"></div>
         <p id="r-rarity" class="r-rarity"></p>
         <p id="r-answer" class="r-answer"></p>
         <p id="r-detail" class="r-detail"></p>
         <p id="r-blocks" class="r-blocks"></p>
+        </div>
         <button id="next" class="btn btn-gold" type="button">Next prompt</button>
       </section>
 
@@ -71,6 +73,7 @@
         <p class="f-tier" id="final-tier"></p>
         <div class="hist" id="hist" role="img" aria-label="How today's players did"></div>
         <div class="hist-axis"><span>0</span><span>50</span><span>100</span><span>150+</span></div>
+        <p class="f-top-big" id="f-top-big"></p>
         <p class="f-top" id="f-top"></p>
         <p class="f-next" id="f-next"></p>
         <div class="f-head"><span>Your build</span><span>Taller is rarer</span></div>

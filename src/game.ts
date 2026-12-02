@@ -267,6 +267,7 @@ function finish(s: RunState): void {
   hidePrompt();
   world.setFocus(0.3);
   world.settle();
+  world.setLandmarks(false);
   $("play").classList.add("done");
   $("f-day").textContent = `Day ${s.day_number} complete`;
   $("final-height").textContent = String(s.total_height);
@@ -294,8 +295,10 @@ function finish(s: RunState): void {
     });
     requestAnimationFrame(() => requestAnimationFrame(() => hist.classList.add("grow")));
     const players = st.players === 1 ? "1 player" : `${st.players.toLocaleString()} players`;
-    $("f-top").innerHTML = `Top <b>${st.top_pct}%</b> of today's ${players}`;
+    $("f-top-big").textContent = `Top ${st.top_pct}%`;
+    $("f-top").textContent = `of today's ${players}`;
   } else {
+    $("f-top-big").textContent = "";
     $("f-top").textContent = "";
   }
   const reset = new Date();
