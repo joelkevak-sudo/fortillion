@@ -32,7 +32,9 @@ export interface RunState {
   results: SlotResult[];
   prompt: PromptView | null;
   finished: boolean;
+  stats: DayStats | null;
 }
+export interface DayStats { players: number; top_pct: number; buckets: number[]; bucket_size: number; your_bucket: number }
 export interface AnswerResult { correct: boolean; keep_going: boolean; answer: string | null; share: number; height: number; top_answer: string | null; state: RunState }
 
 const PLAYER_KEY = "fortillion.player";

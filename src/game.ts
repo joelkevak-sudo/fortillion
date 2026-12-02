@@ -7,7 +7,7 @@
 import { startRun, submitAnswer, type RunState, type PromptView, type AnswerResult } from "./api";
 import * as world from "./world";
 import { RARITIES, rarityOf, TIERS, tierIndex } from "./world";
-import { iconStyle } from "./sprites";
+import { iconStyle, builders, drawBuilder } from "./sprites";
 import { sfx, unlock } from "./sfx";
 
 const CATEGORY: Record<string, string> = {
@@ -260,31 +260,98 @@ function hud(total: number): void {
 
 // ---------- Finish ----------
 
+const EMOJI: Record<string, string> = { Common: "⬜", Uncommon: "🟩", Rare: "🟦", Epic: "🟪", Legendary: "🟧", Mythic: "🟨" };
+let shareText = "";
+
 function finish(s: RunState): void {
   hidePrompt();
-  world.setFocus(0.42);
+  world.setFocus(0.3);
+  world.settle();
   $("play").classList.add("done");
-  const list = $("results");
-  list.replaceChildren(
-    ...s.results.map((r) => {
-      const li = document.createElement("li");
-      const ic = document.createElement("span");
-      ic.setAttribute("style", iconStyle(r.icon, 20));
-      const txt = document.createElement("span");
+  $("f-day").textContent = `Day ${s.day_number} complete`;
+  $("final-height").textContent = String(s.total_height);
+  const tier = TIERS[tierIndex(s.total_height)];
+  $("final-tier").textContent = `Height ${s.total_height} · ${tier.name}`;
+
+  // Bell curve of today's totals, your bar in gold with Jonesy on top.
+  const hist = $("hist");
+  hist.replaceChildren();
+  const st = s.stats;
+  if (st) {
+    const max = Math.max(...st.buckets, 1);
+    st.buckets.forEach((v, i) => {
+      const bar = document.createElement("div");
+      bar.className = "bar" + (i === st.your_bucket ? " you" : "");
+      bar.style.setProperty("--h", `${Math.max(2, (v / max) * 100)}%`);
+      bar.style.transitionDelay = `${i * 25}ms`;
+      if (i === st.your_bucket) {
+        const me = document.createElement("span");
+        me.className = "me";
+        void builders().then((a) => drawBuilder(me, a, "jonesy", "idle", 0, 0.16));
+        bar.append(me);
+      }
+      hist.append(bar);
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => hist.classList.add("grow")));
+    const players = st.players === 1 ? "1 player" : `${st.players.toLocaleString()} players`;
+    $("f-top").innerHTML = `Top <b>${st.top_pct}%</b> of today's ${players}`;
+  } else {
+    $("f-top").textContent = "";
+  }
+  const reset = new Date();
+  reset.setUTCHours(24, 0, 0, 0);
+  $("f-next").textContent = `Day ${s.day_number + 1} starts at ${reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} your time`;
+
+  // One little 90s column per prompt, as tall as what you built.
+  const cols = $("cols");
+  cols.replaceChildren(
+    ...s.results.map((r, i) => {
+      const col = document.createElement("div");
+      col.className = "col";
       const rar = rarityOf(r.height);
-      txt.innerHTML = r.answer
-        ? `${escape(pretty(r.answer))} <b style="color:${rar.color}">+${r.height}</b>`
-        : `<span style="color:#ff8a8a">no build</span>`;
-      li.append(ic, txt);
-      return li;
+      const track = document.createElement("div");
+      track.className = "track";
+      const fill = document.createElement("div");
+      fill.className = "fill";
+      fill.style.setProperty("--h", `${(r.height / 30) * 100}%`);
+      fill.style.setProperty("--c", rar.color);
+      fill.style.transitionDelay = `${300 + i * 70}ms`;
+      const top = document.createElement("span");
+      top.className = r.answer ? "cap" : "cap x";
+      if (r.answer) top.setAttribute("style", iconStyle(r.icon, 20));
+      fill.append(top);
+      track.append(fill);
+      const lab = document.createElement("span");
+      lab.className = "lab";
+      lab.innerHTML = r.answer ? `<b style="color:${rar.color}">+${r.height}</b>` : `<b class="none">0</b>`;
+      col.title = r.answer ? `${r.prompt}: ${pretty(r.answer)} (+${r.height}, ${rar.name})` : `${r.prompt}: no build`;
+      col.append(track, lab);
+      return col;
     }),
   );
-  $("final-height").textContent = String(s.total_height);
-  $("final-tier").textContent = TIERS[tierIndex(s.total_height)].name;
+  requestAnimationFrame(() => requestAnimationFrame(() => cols.classList.add("grow")));
+
+  const squares = s.results.map((r) => (r.answer ? EMOJI[rarityOf(r.height).name] : "🟥")).join("");
+  shareText = [
+    `Fortillion · Day ${s.day_number}`,
+    `🏗️ ${s.total_height} floors${st ? ` · Top ${st.top_pct}%` : ""}`,
+    squares,
+    location.origin,
+  ].join("\n");
   $("finish").hidden = false;
 }
 
-const escape = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+async function copyResult(btn: HTMLElement, share: boolean): Promise<void> {
+  sfx.click();
+  try {
+    if (share && navigator.share) { await navigator.share({ text: shareText }); return; }
+    await navigator.clipboard.writeText(shareText);
+    const was = btn.textContent;
+    btn.textContent = "Copied!";
+    window.setTimeout(() => (btn.textContent = was), 1400);
+  } catch { /* cancelled */ }
+}
+
 
 export function wireInput(): void {
   $("answer-form").addEventListener("submit", (e) => {
@@ -293,6 +360,8 @@ export function wireInput(): void {
     if (text) void send(text);
   });
   $("next").addEventListener("click", () => onNext?.());
+  $("copy").addEventListener("click", (e) => void copyResult(e.currentTarget as HTMLElement, false));
+  $("share").addEventListener("click", (e) => void copyResult(e.currentTarget as HTMLElement, true));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && onNext && !$("result").hidden) { e.preventDefault(); onNext(); }
   });
@@ -318,7 +387,7 @@ export async function demo(heights: number[]): Promise<void> {
     const res: AnswerResult = {
       correct: h > 0, keep_going: false, answer: h > 0 ? "Take the L" : null, share: Math.pow(2, -h / 5),
       height: h, top_answer: "Default Dance",
-      state: { run_id: "", day_number: 0, total_height: total, results: [], prompt: null, finished: i === heights.length - 1 },
+      state: { run_id: "", day_number: 0, total_height: total, results: [], prompt: null, finished: i === heights.length - 1, stats: null },
     };
     state = res.state;
     world.setFocus(0.5);

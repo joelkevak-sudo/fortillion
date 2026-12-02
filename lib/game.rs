@@ -46,6 +46,66 @@ pub struct RunState {
     pub results: Vec<SlotResult>,
     pub prompt: Option<PromptView>,
     pub finished: bool,
+    /// How today's players did, once this run is finished (end screen).
+    pub stats: Option<DayStats>,
+}
+
+/// Today's spread of total heights, for the end screen's bell curve.
+#[derive(Serialize)]
+pub struct DayStats {
+    /// Real players who have finished today.
+    pub players: i64,
+    /// This run is in the top `top_pct`% of today's builds (1 = best).
+    pub top_pct: i64,
+    /// Players per bucket of `bucket_size` floors; the last bucket is "and up".
+    pub buckets: Vec<f64>,
+    pub bucket_size: i32,
+    pub your_bucket: usize,
+}
+
+/// Until enough people have played, the curve and the percentage are
+/// blended with this many imaginary players spread around a typical score
+/// (like the answer seeds). Real players outweigh them quickly.
+const SEED_PLAYERS: f64 = 300.0;
+const SEED_MEAN: f64 = 65.0;
+const SEED_SD: f64 = 22.0;
+const BUCKET: i32 = 10;
+const BUCKETS: usize = 16; // 0-9, 10-19, ... 150+
+
+fn normal_cdf(x: f64) -> f64 {
+    // Abramowitz-Stegun 7.1.26, plenty for a histogram.
+    let z = x.abs() / std::f64::consts::SQRT_2;
+    let t = 1.0 / (1.0 + 0.3275911 * z);
+    let y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * (-z * z).exp();
+    if x >= 0.0 { 0.5 * (1.0 + y) } else { 0.5 * (1.0 - y) }
+}
+
+fn seed_above(total: f64) -> f64 {
+    SEED_PLAYERS * (1.0 - normal_cdf((total - SEED_MEAN) / SEED_SD))
+}
+
+async fn day_stats(tx: &mut Transaction<'_, Postgres>, run: Uuid, day: NaiveDate, mine: i32) -> Result<DayStats, sqlx::Error> {
+    let totals: Vec<i32> = sqlx::query_scalar("SELECT total_height FROM runs WHERE day = $1 AND finished_at IS NOT NULL AND id <> $2")
+        .bind(day)
+        .bind(run)
+        .fetch_all(&mut **tx)
+        .await?;
+    let bucket_of = |h: i32| ((h.max(0) / BUCKET) as usize).min(BUCKETS - 1);
+    let mut buckets: Vec<f64> = (0..BUCKETS)
+        .map(|i| {
+            let lo = (i as i32 * BUCKET) as f64 - 0.5;
+            let hi = if i == BUCKETS - 1 { f64::INFINITY } else { lo + BUCKET as f64 };
+            seed_above(lo) - if hi.is_finite() { seed_above(hi) } else { 0.0 }
+        })
+        .collect();
+    for &t in &totals {
+        buckets[bucket_of(t)] += 1.0;
+    }
+    buckets[bucket_of(mine)] += 1.0;
+    let above = totals.iter().filter(|&&t| t > mine).count() as f64 + seed_above(mine as f64 + 0.5);
+    let everyone = totals.len() as f64 + 1.0 + SEED_PLAYERS;
+    let top_pct = (((above + 1.0) / everyone) * 100.0).ceil().clamp(1.0, 100.0) as i64;
+    Ok(DayStats { players: totals.len() as i64 + 1, top_pct, buckets, bucket_size: BUCKET, your_bucket: bucket_of(mine) })
 }
 
 /// Reads the anonymous player id the browser keeps in localStorage.
@@ -172,8 +232,9 @@ pub async fn advance(pool: &PgPool, run: Uuid, open_next: bool) -> Result<RunSta
     };
 
     let results = results(&mut tx, run, day).await?;
+    let stats = if finished { Some(day_stats(&mut tx, run, day, total).await?) } else { None };
     tx.commit().await?;
-    Ok(RunState { run_id: run, day_number, total_height: total, finished, results, prompt })
+    Ok(RunState { run_id: run, day_number, total_height: total, finished, results, prompt, stats })
 }
 
 async fn results(tx: &mut Transaction<'_, Postgres>, run: Uuid, day: NaiveDate) -> Result<Vec<SlotResult>, sqlx::Error> {
@@ -264,7 +325,12 @@ pub async fn submit(
             .await?;
     let candidates: Vec<Candidate> = rows
         .iter()
-        .map(|(id, c, a, _)| Candidate { id: *id, canonical: c.clone(), aliases: a.clone() })
+        .map(|(id, c, a, seed)| Candidate {
+            id: *id,
+            canonical: c.clone(),
+            aliases: a.clone(),
+            strict: *seed <= score::WIKI_SHARE + 1e-9,
+        })
         .collect();
 
     let matched = if typed.is_empty() { None } else { score::best_match(&typed, &candidates) };
