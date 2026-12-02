@@ -47,6 +47,9 @@ const ctx = canvas.getContext("2d")!;
 const load = (src: string) => Object.assign(new Image(), { src, decoding: "async" as const });
 const buildImg = load("/sprites/build90.png"); // 2-wide ramps/walls + 3-wide platform
 const sheetImg = load("/sprites/builders.png");
+// David's 7-frame zap strip (normal, strike, shocked, skeleton x2, crackle, singed).
+const zapImg = load("/sprites/zap.png");
+const ZAP = { cw: 227, ch: 368, feet: 362, body: 268 };
 const bgImg = load(
   window.innerWidth * (window.devicePixelRatio || 1) > 1700 ? "/backdrop-climb-3072.jpg" : "/backdrop-climb.jpg",
 );
@@ -159,11 +162,11 @@ export function build(n: number, hooks: BuildHooks = {}): Promise<void> {
 /** Time ran out: the builder shrugs, nothing is built. */
 export function nope(): void { nopeAt = performance.now(); }
 
-let zapAt = -1;
-/** Out of time: a purple storm bolt strikes the builder (looks only). */
+let zapAt = -1, boltAt = -1;
+/** Out of time: a purple storm bolt strikes the builder (looks only). He stays
+ * singed until settle(). */
 export function zap(): void {
-  zapAt = performance.now();
-  nopeAt = zapAt;
+  zapAt = boltAt = performance.now();
   flash = reduced ? 0.3 : 0.75; flashColor = "#a23cff";
   burst("#c77dff", 28, 1.2);
   burst("#ffffff", 10, 0.8);
@@ -175,6 +178,7 @@ let showLandmarks = true;
 export function setLandmarks(on: boolean): void { showLandmarks = on; }
 
 export function settle(): void {
+  zapAt = -1;
   linesTarget = 0;
   counter && (counter.bump = 0);
   label = null;
@@ -275,10 +279,20 @@ function draw(now: number): void {
   }
 }
 
+/** Which frame of the zap strip to show `ms` after the strike. */
+function zapFrame(ms: number): number {
+  if (ms < 90) return 0;
+  if (ms < 260) return 1;
+  if (ms < 420) return 2;
+  if (ms < 900) return 3 + (Math.floor((ms - 420) / 80) % 2);
+  if (ms < 1100) return 5;
+  return 6;
+}
+
 function drawZap(cx: number, now: number): void {
-  if (zapAt < 0) return;
-  const t = (now - zapAt) / 700;
-  if (t >= 1) { zapAt = -1; return; }
+  if (boltAt < 0) return;
+  const t = (now - boltAt) / 450;
+  if (t >= 1) { boltAt = -1; return; }
   // Flickers: solid at first, then blinking out.
   if (t > 0.25 && Math.floor(now / 55) % 2) return;
   const x0 = cx + bx * U, yEnd = sy(builderY) - U * 1.25;
@@ -387,6 +401,17 @@ function drawTower(cx: number, now: number): void {
 
 function drawBuilder(cx: number, now: number): void {
   if (!atlas || !sheetImg.complete) return;
+  if (zapAt >= 0 && zapImg.complete && zapImg.naturalWidth) {
+    const k = (U * 1.6 * (180 / 222)) / ZAP.body; // match Jonesy's height in builders.png
+    const f = zapFrame(now - zapAt);
+    let ox = bx * U;
+    if (now - zapAt > 420 && now - zapAt < 1100) ox += Math.sin(now / 18) * 2; // jitter while frying
+    const w = ZAP.cw * k, h = ZAP.ch * k;
+    const top = sy(builderY) - ZAP.feet * k - U * 0.02;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(zapImg, f * ZAP.cw, 0, ZAP.cw, ZAP.ch, cx + ox - w / 2, top, w, h);
+    return;
+  }
   const moving = builderY < height + 1 - 0.02 || Math.abs(bx) > 0.01;
   const a = moving ? "run" : anim;
   const frames = atlas.characters[who]?.[a] ?? atlas.characters[who]?.idle;
