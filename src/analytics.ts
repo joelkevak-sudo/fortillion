@@ -1,11 +1,11 @@
 // Page visits and a few game events, sent to Vercel Web Analytics (turned on
-// in the Vercel dashboard) and to Google Analytics 4 when VITE_GA_ID is set
-// at build time (Vercel > Settings > Environment Variables, e.g. G-ABC123).
+// in the Vercel dashboard) and to Google Analytics 4. VITE_GA_ID (build-time
+// env) overrides the default GA measurement ID.
 import { inject, track as vercelTrack } from "@vercel/analytics";
 
 type Props = Record<string, string | number | boolean>;
 
-const GA_ID = (import.meta.env.VITE_GA_ID as string | undefined)?.trim() ?? "";
+const GA_ID = (import.meta.env.VITE_GA_ID as string | undefined)?.trim() || "G-WHQ81L8X38";
 const off = new URLSearchParams(location.search).has("demo") || location.hostname === "localhost";
 
 declare global {

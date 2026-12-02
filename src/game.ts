@@ -173,9 +173,9 @@ async function reveal(res: AnswerResult, typed: string): Promise<void> {
     });
     sfx.land();
   } else {
-    sfx.timeout();
-    world.nope();
-    await wait(450);
+    sfx.zap();
+    world.zap();
+    await wait(750);
   }
   hud(res.state.total_height);
   await resultCard(p, res, typed);
@@ -405,7 +405,7 @@ export async function demo(heights: number[]): Promise<void> {
       let level = 0;
       await world.build(h, { onBlock: (k) => { sfx.block(k); hud(world.getHeight()); }, onRarity: () => sfx.rarity(++level) });
       sfx.land();
-    } else { world.nope(); sfx.timeout(); await wait(450); }
+    } else { world.zap(); sfx.zap(); await wait(750); }
     await resultCard(p, res, h > 0 ? "take the l" : "");
     world.settle();
     $("result").classList.remove("in");

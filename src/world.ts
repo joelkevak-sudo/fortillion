@@ -159,6 +159,16 @@ export function build(n: number, hooks: BuildHooks = {}): Promise<void> {
 /** Time ran out: the builder shrugs, nothing is built. */
 export function nope(): void { nopeAt = performance.now(); }
 
+let zapAt = -1;
+/** Out of time: a purple storm bolt strikes the builder (looks only). */
+export function zap(): void {
+  zapAt = performance.now();
+  nopeAt = zapAt;
+  flash = reduced ? 0.3 : 0.75; flashColor = "#a23cff";
+  burst("#c77dff", 28, 1.2);
+  burst("#ffffff", 10, 0.8);
+}
+
 /** Fades out the rarity lines, counter and label (after the result card). */
 let showLandmarks = true;
 /** Hide the height landmarks (behind the end screen). */
@@ -253,6 +263,7 @@ function draw(now: number): void {
   drawLines(cx);
   drawTower(cx, now);
   drawBuilder(cx, now);
+  drawZap(cx, now);
   drawParticles(cx);
   drawCounter(cx);
   drawLabel(cx);
@@ -262,6 +273,50 @@ function draw(now: number): void {
     ctx.fillRect(0, 0, vw, vh);
     ctx.globalAlpha = 1;
   }
+}
+
+function drawZap(cx: number, now: number): void {
+  if (zapAt < 0) return;
+  const t = (now - zapAt) / 700;
+  if (t >= 1) { zapAt = -1; return; }
+  // Flickers: solid at first, then blinking out.
+  if (t > 0.25 && Math.floor(now / 55) % 2) return;
+  const x0 = cx + bx * U, yEnd = sy(builderY) - U * 1.25;
+  const seed = Math.floor(now / 60);
+  const rnd = (i: number) => { const v = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return v - Math.floor(v) - 0.5; };
+  const pts: [number, number][] = [];
+  const steps = 12;
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const sway = i === steps ? 0 : rnd(i) * U * 1.1 * (1 - f * 0.6);
+    pts.push([x0 + sway, -20 + (yEnd + 20) * f]);
+  }
+  const fork = (from: number, dir: number): [number, number][] => {
+    const [fx, fy] = pts[from];
+    return [[fx, fy], [fx + dir * U * 0.6, fy + U * 0.5], [fx + dir * U * 0.9 + rnd(from + 40) * U * 0.3, fy + U * 1.1]];
+  };
+  const a = 1 - Math.max(0, t - 0.5) * 2;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const [w, color, alpha] of [[U * 0.45, "#7b2cff", 0.35], [U * 0.2, "#c77dff", 0.8], [U * 0.07, "#ffffff", 1]] as const) {
+    ctx.globalAlpha = alpha * a;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    for (const line of [pts, fork(4, 1), fork(7, -1)]) {
+      ctx.beginPath();
+      line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+    }
+  }
+  // Glow where it hits.
+  const g = ctx.createRadialGradient(x0, yEnd + U * 0.6, 0, x0, yEnd + U * 0.6, U * 1.6);
+  g.addColorStop(0, "rgba(220,170,255,0.9)");
+  g.addColorStop(1, "rgba(120,40,255,0)");
+  ctx.globalAlpha = a;
+  ctx.fillStyle = g;
+  ctx.fillRect(x0 - U * 1.6, yEnd - U, U * 3.2, U * 3.2);
+  ctx.restore();
 }
 
 function drawBackdrop(): void {
