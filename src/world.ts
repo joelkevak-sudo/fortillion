@@ -280,6 +280,7 @@ const dir = (row: number) => (row % 2 ? 1 : -1);
 /** Builder's x (in floors, from the tower's centre) for a given height: it runs
  * up each ramp and turns at the top, so x zigzags as it climbs. */
 function builderX(y: number): number {
+  if (height === 0) return 0; // centred on the starting platform
   const r = Math.floor(y);
   return dir(r) * (y - r - 0.5) * 0.8;
 }
@@ -322,7 +323,7 @@ function drawBuilder(cx: number, now: number): void {
   if (!frames) return;
   const fps = a === "idle" ? 4 : 16;
   const [fx, fy] = frames[Math.floor((now / 1000) * fps) % frames.length];
-  const h = U * 0.95;
+  const h = U * 1.6; // Jonesy stands about 1.3 floors tall (the sheet has headroom above him)
   const w = h * (atlas.cell.w / atlas.cell.h);
   let ox = builderX(builderY) * U;
   if (nopeAt > 0) {
@@ -371,7 +372,7 @@ function drawCounter(cx: number): void {
   if (!counter || counterAlpha < 0.02) return;
   ctx.globalAlpha = counterAlpha;
   const size = Math.round(B * (0.95 + counter.bump * 0.6));
-  pixelText(`+${counter.value}`, cx - U * 0.8, sy(builderY) - U * 0.55, size, counter.color, "right");
+  pixelText(`+${counter.value}`, cx - U * 0.95, sy(builderY) - U * 0.95, size, counter.color, "right");
   ctx.globalAlpha = 1;
 }
 
@@ -383,8 +384,8 @@ function drawLabel(cx: number): void {
   ctx.font = `${Math.round(B * 0.72)}px "VT323", ui-monospace, monospace`;
   const w = ctx.measureText(text).width + 16;
   const h = Math.round(B * 0.8);
-  const x = cx + U * 0.8;
-  const y = sy(builderY) - U * 0.55 - h / 2;
+  const x = cx + U * 0.95;
+  const y = sy(builderY) - U * 0.95 - h / 2;
   ctx.fillStyle = "rgba(13,7,24,0.85)";
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = "#f4f0ff";
