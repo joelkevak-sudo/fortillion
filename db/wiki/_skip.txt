@@ -9,3 +9,14 @@ Chests
 Containers
 Gatherers
 Sentry Turrets
+Bosses
+Characters
+Consumables
+Emotes
+Healing Items
+Live Events
+Outfits
+Pistols
+Shotguns
+Submachine Guns
+Wildlife (Save the World)
