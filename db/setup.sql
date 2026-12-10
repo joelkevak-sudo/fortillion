@@ -62,8 +62,8 @@ CREATE TABLE IF NOT EXISTS answer_counts (
     PRIMARY KEY (prompt_id, answer_id)
 );
 
--- Schedule 60 days. Day 1 = 2026-12-01 (UTC). Change the date below to move launch day.
+-- Schedule a year of days. Day 1 = 2026-12-01 (UTC). Change the date below to move launch day.
 INSERT INTO daily_sets (day, day_number)
 SELECT (DATE '2026-12-01' + n), n + 1
-FROM generate_series(0, 59) AS n
+FROM generate_series(0, 364) AS n
 ON CONFLICT (day) DO NOTHING;

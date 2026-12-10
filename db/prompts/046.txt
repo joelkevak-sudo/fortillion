@@ -1,0 +1,16 @@
+# day 46 · 2027-01-15
+## island | broad | Name something you can find inside a house in Fortnite
+chest|chests=.25; ammo box|ammo=.10; floor loot|loot|guns=.08; bed|beds=.05; fridge=.04; toilet|toilets=.04; couch|sofa=.03; tv|television=.03; attic=.03; basement=.02; stairs=.02; furniture=.02; bathtub=.02; table=.02; chair=.01; lamp=.01; books|bookshelf=.01; safe=.02; mailbox=.005; garage=.01; car=.01; npc|npcs=.01; players|enemies|camper=.02; trap=.01; washing machine=.01; oven|stove=.01; cabinet=.005; piano=.005; doors=.005; window=.005; plant=.005; computer=.005; rug=.005; mirror=.005; shower=.005; dresser=.005; desk=.005; ceiling=.002; boxes=.005; gas can=.005
+## island | broad | Name something that can eliminate you in Fortnite
+the storm|storm=.30; fall damage|falling=.15; an enemy player|enemy|players|another player=.10; shotgun|pump=.03; sniper=.03; rocket|rocket launcher=.02; explosions|explosion=.02; grenade=.01; trap|spike trap=.03; fire=.02; wolves|wolf=.01; shark=.005; lava=.01; car|getting run over=.01; boss=.01; henchmen|npc=.01; void|falling off the map=.01; zero point=.003; bots=.005; drowning=.002; your teammate=.002; sentry=.003; c4=.01; self-damage=.005; lightning=.003; meteor=.005; collapse=.003; flare gun=.002; storm surge=.01; poison=.002; ufo=.002
+## island | broad | Name a platform you can play Fortnite on
+pc|computer|windows=.25; playstation|ps5|ps4|playstation 5|playstation 4|ps=.25; xbox|xbox series x|xbox one|xbox series s=.15; nintendo switch|switch|switch 2|nintendo=.12; mobile|phone|iphone|ios|android=.10; mac|macbook=.02; cloud|cloud gaming|xbox cloud gaming|geforce now|xcloud=.02; tablet|ipad=.02; steam deck=.01; laptop=.01; chromebook=.003; smart tv|tv=.003
+## island | mid | Name a Fortnite weapon that starts with G
+grenade|frag grenade|frag|grenades=0.337; grenade launcher=0.202; guided missile=0.135; grappler bow=0.081; grapple blade=0.067; gatekeeper shotgun|gatekeeper=0.027
++wiki: weapon^g
+## island | niche | Name a member of The Seven
+the foundation|foundation|dwayne johnson|the rock=.30; the visitor|visitor=.18; the scientist|scientist=.14; the paradigm|paradigm|reality 27=.12; the imagined|imagined=.08; the origin|origin=.08; the order|order=.06
+## island | mid | Name a female boss in Fortnite
+tntina=.12; skye=.10; jules=.06; ocean=.03; doctor slone|dr slone|slone=.08; mystique=.06; storm=.06; the cube queen|cube queen=.08; nisha=.04; valeria=.05; aphrodite=.03; medusa=.04; emma frost=.02; shuri=.01; night rose=.03; marigold=.01; haven=.01; tsuki=.01; persephone=.005; artemis=.005; the nightingale=.005; mave=.005
+## island | niche | Name a Fortnite item with Slurp or Chug in its name
+chug jug=.20; slurp juice=.20; chug splash=.12; slurp barrel=.06; slurpfish|slurp fish=.06; slurp truck=.05; big chug splash=.04; chug cannon=.04; slurpy swamp=.04; slurp jonesy=.02; slurpshroom|slurp mushroom=.03; slurpentine=.02; chill chug=.005; slurp keg=.005; slurp factory=.02; chug splash jug=.002; chili chug splash=.02; slurp bow=.002; slurp legends=.002; slurp corporation|slurp co=.005; slurp sword=.002

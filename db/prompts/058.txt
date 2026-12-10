@@ -1,0 +1,16 @@
+# day 58 · 2027-01-27
+## animal | mid | Name a creature or monster you could fight in Fortnite
+husk|husks|zombies|zombie=.15; cube monster|cube monsters|fiend|fiends|brute|brutes=.12; wolf|wolves=.08; raptor|raptors=.05; sentinel|sentinels|guardians|spire guardians=.04; shark|sharks=.03; alien|aliens|trespasser|trespassers=.05; klombo=.03; cerberus=.03; the storm king|storm king=.05; mancake=.003; boar=.02; ghost henchmen|ghosts=.02; shadow henchmen=.01; mothership|mothership aliens=.01; godzilla=.03; kong=.01; xenomorph=.01; predator=.02; leviathan=.002; cyclops=.002; hydra=.003; medusa=.01; mummy=.002; demon|oni=.01; spider=.002; rift beast=.002; kaiju=.002; dragon=.01; titan=.002; robot|robots=.01; jelly=.002; monster=.005
+## island | mid | Name a Fortnite skin with Agent in its name
+agent peely=.25; agent jones|agent jonesy=.20; elite agent=.12; rogue agent=.08; chaos agent=.08; double agent=.05; anarchy agent=.03
+## island | niche | Name a Fortnite IO, Shadow or Ghost leader or agent
+midas=.30; jules=.08; skye=.06; meowscles=.07; tntina=.06; brutus=.06; doctor slone|dr slone|slone=.07; geno=.03; agent jones|jonesy=.03; ocean=.02; kit=.01; the foundation=.01; peely=.01; sgt jonesy=.005; agent peely=.01; red jade=.003; the paradigm=.01; shadow midas=.02; the imagined order=.01; fishstick=.005; deadpool=.003; crypt=.002; malcore=.003
+## island | mid | Name a Fortnite weapon that starts with F
+flint-knock pistol|flintknock|flint knock=0.234; firefly jar|firefly=0.234; finger guns=0.14; frenzy auto shotgun|frenzy auto=0.14; fury assault rifle|fury ar=0.093; frozen=0.009
++wiki: weapon^f
+## island | mid | Name something you could find at a Fortnite vending machine or upgrade bench
+weapon|weapons|guns=.20; upgrade|upgrades|upgrade weapon=.15; shield potion|shields=.05; med kit|heals=.05; slurp juice=.02; launch pad=.02; bandages=.02; rarity upgrade|gold=.03; mythic=.005; ammo=.02; scar=.02; pump shotgun=.02; grenades=.01; rocket launcher=.01; grappler=.005; chug jug=.01; mods|weapon mods|scope=.02; red dot=.01; suppressor|silencer=.01; magazine|extended mag|drum mag=.01; laser|laser sight=.005; foregrip|grip=.005; holo sight=.005; gold bars|bars=.03; materials=.02; rift-to-go=.005; shockwave=.005; v-bucks=.002; flowberry fizz=.002
+## island | niche | Name a Fortnite skin from Chapter 2 Season 7
+superman=.25; rick sanchez|rick=.15; doctor slone|dr slone=.10; kymera=.10; joey=.06; guaco=.06; zyg=.04; zyg and choppy=.02; abstrakt=.005; sunny=.03; the zero point=.005; morty=.02; mecha team leader=.01; cosmos=.02; carnage=.005; erisa=.005; spire guardian=.005; ultima knight=.005
+## island | niche | Name a Fortnite skin from Chapter 2 Season 5
+the mandalorian|mandalorian|mando=.25; kratos=.15; reese=.06; mancake=.08; lexa=.06; menace=.06; kondor=.04; predator=.08; master chief=.04; splode=.02; zadie=.02; daryl dixon=.01; michonne=.01; snake eyes=.02; ryu=.01; chun-li=.01; tracker=.005; deadpool=.005; ruckus=.01; grogu=.02
